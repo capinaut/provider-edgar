@@ -1,0 +1,4955 @@
+[
+  {
+    "name": "describe_provider",
+    "description": "Who this provider is: protocol version, Regions, capabilities, authentication, licence and privacy declaration.",
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "protocol_version": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "provider": {
+          "type": "object",
+          "required": [
+            "id",
+            "name"
+          ],
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "contact": {
+              "type": "string"
+            }
+          }
+        },
+        "regions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "name",
+              "exchanges"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "exchanges": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Z0-9]{4}$"
+                }
+              },
+              "entitled": {
+                "type": "boolean",
+                "description": "Whether the current caller may access this Region."
+              },
+              "subscribe_url": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        },
+        "capabilities": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "prices",
+              "estimates",
+              "events",
+              "screening",
+              "statements"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "authentication": {
+          "type": "object",
+          "required": [
+            "type"
+          ],
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "none",
+                "api_key",
+                "oauth2"
+              ]
+            },
+            "docs_url": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        },
+        "licence": {
+          "type": "object",
+          "required": [
+            "summary"
+          ],
+          "properties": {
+            "summary": {
+              "type": "string",
+              "minLength": 1
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        },
+        "privacy": {
+          "type": "object",
+          "required": [
+            "baseline_accepted"
+          ],
+          "properties": {
+            "baseline_accepted": {
+              "const": true,
+              "description": "Queries are used only to serve and bill; never sold, shared or used for training."
+            },
+            "logging": {
+              "type": "string"
+            },
+            "retention_days": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            }
+          }
+        },
+        "limits": {
+          "type": "object",
+          "properties": {
+            "max_page_size": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "max_read_chars": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        }
+      },
+      "required": [
+        "protocol_version",
+        "provider",
+        "regions",
+        "capabilities",
+        "authentication",
+        "licence",
+        "privacy"
+      ],
+      "$defs": {
+        "Usage": {
+          "type": "object",
+          "description": "Optional budget information for the caller.",
+          "properties": {
+            "remaining": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "reset_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "_meta": {
+      "dev.capinaut/protocol": {
+        "version": "0.1.0",
+        "core": true
+      }
+    }
+  },
+  {
+    "name": "get_estimates",
+    "description": "Analyst estimates for an Issuer.",
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "issuer_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "metrics": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "period_from": {
+          "type": "string",
+          "format": "date"
+        },
+        "period_to": {
+          "type": "string",
+          "format": "date"
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "issuer_id"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "estimates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "metric",
+              "period",
+              "value",
+              "published_at",
+              "source"
+            ],
+            "properties": {
+              "metric": {
+                "type": "string",
+                "minLength": 1
+              },
+              "period": {
+                "$ref": "#/$defs/Period"
+              },
+              "value": {
+                "$ref": "#/$defs/Value"
+              },
+              "broker": {
+                "type": "string"
+              },
+              "published_at": {
+                "type": "string"
+              },
+              "source": {
+                "$ref": "#/$defs/Source"
+              }
+            }
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Pass back as cursor for the next page; null when done."
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        }
+      },
+      "required": [
+        "estimates",
+        "next_cursor"
+      ],
+      "$defs": {
+        "Decimal": {
+          "type": "string",
+          "pattern": "^-?\\d+(\\.\\d+)?$",
+          "description": "A decimal number as a string, so no precision is lost in JSON."
+        },
+        "Licence": {
+          "type": "object",
+          "required": [
+            "redistribution"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "e.g. 'SEC public data', 'ECB reference rates', 'CEEWire subscription'"
+            },
+            "redistribution": {
+              "type": "string",
+              "enum": [
+                "allowed",
+                "restricted",
+                "not_licensed",
+                "unknown"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "notes": {
+              "type": "string"
+            }
+          }
+        },
+        "Locator": {
+          "type": "object",
+          "description": "Where in a document. Use the finest granularity available.",
+          "minProperties": 1,
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "page_end": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "section": {
+              "type": "string"
+            },
+            "table": {
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "column": {
+              "type": "string"
+            },
+            "cell": {
+              "type": "string"
+            },
+            "char_start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "char_end": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "chunk_id": {
+              "type": "string"
+            }
+          }
+        },
+        "Origin": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "as_filed",
+                "extracted",
+                "computed",
+                "translated"
+              ]
+            },
+            "method": {
+              "type": "string",
+              "description": "How it was produced: a model name (e.g. 'gemini-3.8-flash'), 'human', or a named algorithm. Required for extracted, computed and translated."
+            },
+            "inputs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceRef"
+              },
+              "description": "Required for computed: what the figure was computed from."
+            },
+            "from_language": {
+              "type": "string"
+            },
+            "to_language": {
+              "type": "string"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "extracted",
+                      "computed",
+                      "translated"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "method"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "computed"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "inputs"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "translated"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "from_language",
+                  "to_language"
+                ]
+              }
+            }
+          ]
+        },
+        "Period": {
+          "type": "object",
+          "required": [
+            "start",
+            "end",
+            "label",
+            "cumulative"
+          ],
+          "properties": {
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "description": "e.g. FY2025, H1 2026, Q3 2025"
+            },
+            "cumulative": {
+              "type": "boolean",
+              "description": "True when the value covers the whole period from its start (e.g. 9M year-to-date)."
+            },
+            "instant": {
+              "type": "boolean",
+              "description": "True for point-in-time values (balances); then start equals end."
+            }
+          }
+        },
+        "Source": {
+          "type": "object",
+          "description": "Required provenance on every fact, passage, price and rate.",
+          "required": [
+            "provider",
+            "as_of",
+            "licence",
+            "origin"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "document_id"
+              ]
+            },
+            {
+              "required": [
+                "url"
+              ]
+            },
+            {
+              "required": [
+                "dataset"
+              ]
+            }
+          ],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1
+            },
+            "document_id": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "dataset": {
+              "type": "string",
+              "description": "For feed data with no document (prices, FX): a dataset name."
+            },
+            "title": {
+              "type": "string"
+            },
+            "issuer_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "filed_at": {
+              "type": "string",
+              "description": "Date or date-time the document was filed or published."
+            },
+            "period": {
+              "$ref": "#/$defs/Period"
+            },
+            "as_of": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the provider last confirmed this value."
+            },
+            "language": {
+              "type": "string"
+            },
+            "licence": {
+              "$ref": "#/$defs/Licence"
+            },
+            "origin": {
+              "$ref": "#/$defs/Origin"
+            }
+          }
+        },
+        "SourceRef": {
+          "type": "object",
+          "description": "A pointer to another sourced element (for computed inputs).",
+          "minProperties": 1,
+          "properties": {
+            "document_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "concept": {
+              "type": "string"
+            },
+            "period_label": {
+              "type": "string"
+            },
+            "listing_id": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "dataset": {
+              "type": "string"
+            }
+          }
+        },
+        "Usage": {
+          "type": "object",
+          "description": "Optional budget information for the caller.",
+          "properties": {
+            "remaining": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "reset_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "Value": {
+          "type": "object",
+          "required": [
+            "value",
+            "unit",
+            "scale"
+          ],
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/Decimal"
+            },
+            "unit": {
+              "type": "string",
+              "enum": [
+                "currency",
+                "shares",
+                "pure",
+                "percent",
+                "per_share",
+                "count",
+                "other"
+              ]
+            },
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$",
+              "description": "Required when unit is currency or per_share."
+            },
+            "scale": {
+              "type": "integer",
+              "description": "Power of ten the value is reported in: 0 units, 3 thousands, 6 millions."
+            },
+            "unit_label": {
+              "type": "string",
+              "description": "Free text when unit is other."
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "unit": {
+                    "enum": [
+                      "currency",
+                      "per_share"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "currency"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "_meta": {
+      "dev.capinaut/protocol": {
+        "version": "0.1.0",
+        "core": false,
+        "capability": "estimates"
+      }
+    }
+  },
+  {
+    "name": "get_facts",
+    "description": "Financial facts exactly as reported (or extracted), with period, unit, currency, scale and source. Never converted or restated.",
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "issuer_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "concepts": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "period_from": {
+          "type": "string",
+          "format": "date"
+        },
+        "period_to": {
+          "type": "string",
+          "format": "date"
+        },
+        "consolidated": {
+          "type": "boolean"
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "issuer_id",
+        "concepts"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "facts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "concept",
+              "value",
+              "period",
+              "source"
+            ],
+            "properties": {
+              "concept": {
+                "type": "string",
+                "minLength": 1
+              },
+              "label": {
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/$defs/Value"
+              },
+              "period": {
+                "$ref": "#/$defs/Period"
+              },
+              "consolidated": {
+                "type": "boolean"
+              },
+              "dimensions": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              },
+              "source": {
+                "$ref": "#/$defs/Source"
+              }
+            }
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Pass back as cursor for the next page; null when done."
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        }
+      },
+      "required": [
+        "facts",
+        "next_cursor"
+      ],
+      "$defs": {
+        "Decimal": {
+          "type": "string",
+          "pattern": "^-?\\d+(\\.\\d+)?$",
+          "description": "A decimal number as a string, so no precision is lost in JSON."
+        },
+        "Licence": {
+          "type": "object",
+          "required": [
+            "redistribution"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "e.g. 'SEC public data', 'ECB reference rates', 'CEEWire subscription'"
+            },
+            "redistribution": {
+              "type": "string",
+              "enum": [
+                "allowed",
+                "restricted",
+                "not_licensed",
+                "unknown"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "notes": {
+              "type": "string"
+            }
+          }
+        },
+        "Locator": {
+          "type": "object",
+          "description": "Where in a document. Use the finest granularity available.",
+          "minProperties": 1,
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "page_end": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "section": {
+              "type": "string"
+            },
+            "table": {
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "column": {
+              "type": "string"
+            },
+            "cell": {
+              "type": "string"
+            },
+            "char_start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "char_end": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "chunk_id": {
+              "type": "string"
+            }
+          }
+        },
+        "Origin": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "as_filed",
+                "extracted",
+                "computed",
+                "translated"
+              ]
+            },
+            "method": {
+              "type": "string",
+              "description": "How it was produced: a model name (e.g. 'gemini-3.8-flash'), 'human', or a named algorithm. Required for extracted, computed and translated."
+            },
+            "inputs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceRef"
+              },
+              "description": "Required for computed: what the figure was computed from."
+            },
+            "from_language": {
+              "type": "string"
+            },
+            "to_language": {
+              "type": "string"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "extracted",
+                      "computed",
+                      "translated"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "method"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "computed"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "inputs"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "translated"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "from_language",
+                  "to_language"
+                ]
+              }
+            }
+          ]
+        },
+        "Period": {
+          "type": "object",
+          "required": [
+            "start",
+            "end",
+            "label",
+            "cumulative"
+          ],
+          "properties": {
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "description": "e.g. FY2025, H1 2026, Q3 2025"
+            },
+            "cumulative": {
+              "type": "boolean",
+              "description": "True when the value covers the whole period from its start (e.g. 9M year-to-date)."
+            },
+            "instant": {
+              "type": "boolean",
+              "description": "True for point-in-time values (balances); then start equals end."
+            }
+          }
+        },
+        "Source": {
+          "type": "object",
+          "description": "Required provenance on every fact, passage, price and rate.",
+          "required": [
+            "provider",
+            "as_of",
+            "licence",
+            "origin"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "document_id"
+              ]
+            },
+            {
+              "required": [
+                "url"
+              ]
+            },
+            {
+              "required": [
+                "dataset"
+              ]
+            }
+          ],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1
+            },
+            "document_id": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "dataset": {
+              "type": "string",
+              "description": "For feed data with no document (prices, FX): a dataset name."
+            },
+            "title": {
+              "type": "string"
+            },
+            "issuer_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "filed_at": {
+              "type": "string",
+              "description": "Date or date-time the document was filed or published."
+            },
+            "period": {
+              "$ref": "#/$defs/Period"
+            },
+            "as_of": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the provider last confirmed this value."
+            },
+            "language": {
+              "type": "string"
+            },
+            "licence": {
+              "$ref": "#/$defs/Licence"
+            },
+            "origin": {
+              "$ref": "#/$defs/Origin"
+            }
+          }
+        },
+        "SourceRef": {
+          "type": "object",
+          "description": "A pointer to another sourced element (for computed inputs).",
+          "minProperties": 1,
+          "properties": {
+            "document_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "concept": {
+              "type": "string"
+            },
+            "period_label": {
+              "type": "string"
+            },
+            "listing_id": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "dataset": {
+              "type": "string"
+            }
+          }
+        },
+        "Usage": {
+          "type": "object",
+          "description": "Optional budget information for the caller.",
+          "properties": {
+            "remaining": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "reset_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "Value": {
+          "type": "object",
+          "required": [
+            "value",
+            "unit",
+            "scale"
+          ],
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/Decimal"
+            },
+            "unit": {
+              "type": "string",
+              "enum": [
+                "currency",
+                "shares",
+                "pure",
+                "percent",
+                "per_share",
+                "count",
+                "other"
+              ]
+            },
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$",
+              "description": "Required when unit is currency or per_share."
+            },
+            "scale": {
+              "type": "integer",
+              "description": "Power of ten the value is reported in: 0 units, 3 thousands, 6 millions."
+            },
+            "unit_label": {
+              "type": "string",
+              "description": "Free text when unit is other."
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "unit": {
+                    "enum": [
+                      "currency",
+                      "per_share"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "currency"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "_meta": {
+      "dev.capinaut/protocol": {
+        "version": "0.1.0",
+        "core": true
+      }
+    }
+  },
+  {
+    "name": "get_fx",
+    "description": "Reference FX rates. The only sanctioned way to convert currencies; a converted figure is origin computed.",
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "base": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "quote": {
+          "type": "string",
+          "pattern": "^[A-Z]{3}$"
+        },
+        "from": {
+          "type": "string",
+          "format": "date"
+        },
+        "to": {
+          "type": "string",
+          "format": "date"
+        }
+      },
+      "required": [
+        "base",
+        "quote"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "rates": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "date",
+              "base",
+              "quote",
+              "rate",
+              "source"
+            ],
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "base": {
+                "type": "string"
+              },
+              "quote": {
+                "type": "string"
+              },
+              "rate": {
+                "$ref": "#/$defs/Decimal"
+              },
+              "source": {
+                "$ref": "#/$defs/Source"
+              }
+            }
+          }
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        }
+      },
+      "required": [
+        "rates"
+      ],
+      "$defs": {
+        "Decimal": {
+          "type": "string",
+          "pattern": "^-?\\d+(\\.\\d+)?$",
+          "description": "A decimal number as a string, so no precision is lost in JSON."
+        },
+        "Licence": {
+          "type": "object",
+          "required": [
+            "redistribution"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "e.g. 'SEC public data', 'ECB reference rates', 'CEEWire subscription'"
+            },
+            "redistribution": {
+              "type": "string",
+              "enum": [
+                "allowed",
+                "restricted",
+                "not_licensed",
+                "unknown"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "notes": {
+              "type": "string"
+            }
+          }
+        },
+        "Locator": {
+          "type": "object",
+          "description": "Where in a document. Use the finest granularity available.",
+          "minProperties": 1,
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "page_end": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "section": {
+              "type": "string"
+            },
+            "table": {
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "column": {
+              "type": "string"
+            },
+            "cell": {
+              "type": "string"
+            },
+            "char_start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "char_end": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "chunk_id": {
+              "type": "string"
+            }
+          }
+        },
+        "Origin": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "as_filed",
+                "extracted",
+                "computed",
+                "translated"
+              ]
+            },
+            "method": {
+              "type": "string",
+              "description": "How it was produced: a model name (e.g. 'gemini-3.8-flash'), 'human', or a named algorithm. Required for extracted, computed and translated."
+            },
+            "inputs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceRef"
+              },
+              "description": "Required for computed: what the figure was computed from."
+            },
+            "from_language": {
+              "type": "string"
+            },
+            "to_language": {
+              "type": "string"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "extracted",
+                      "computed",
+                      "translated"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "method"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "computed"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "inputs"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "translated"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "from_language",
+                  "to_language"
+                ]
+              }
+            }
+          ]
+        },
+        "Period": {
+          "type": "object",
+          "required": [
+            "start",
+            "end",
+            "label",
+            "cumulative"
+          ],
+          "properties": {
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "description": "e.g. FY2025, H1 2026, Q3 2025"
+            },
+            "cumulative": {
+              "type": "boolean",
+              "description": "True when the value covers the whole period from its start (e.g. 9M year-to-date)."
+            },
+            "instant": {
+              "type": "boolean",
+              "description": "True for point-in-time values (balances); then start equals end."
+            }
+          }
+        },
+        "Source": {
+          "type": "object",
+          "description": "Required provenance on every fact, passage, price and rate.",
+          "required": [
+            "provider",
+            "as_of",
+            "licence",
+            "origin"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "document_id"
+              ]
+            },
+            {
+              "required": [
+                "url"
+              ]
+            },
+            {
+              "required": [
+                "dataset"
+              ]
+            }
+          ],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1
+            },
+            "document_id": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "dataset": {
+              "type": "string",
+              "description": "For feed data with no document (prices, FX): a dataset name."
+            },
+            "title": {
+              "type": "string"
+            },
+            "issuer_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "filed_at": {
+              "type": "string",
+              "description": "Date or date-time the document was filed or published."
+            },
+            "period": {
+              "$ref": "#/$defs/Period"
+            },
+            "as_of": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the provider last confirmed this value."
+            },
+            "language": {
+              "type": "string"
+            },
+            "licence": {
+              "$ref": "#/$defs/Licence"
+            },
+            "origin": {
+              "$ref": "#/$defs/Origin"
+            }
+          }
+        },
+        "SourceRef": {
+          "type": "object",
+          "description": "A pointer to another sourced element (for computed inputs).",
+          "minProperties": 1,
+          "properties": {
+            "document_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "concept": {
+              "type": "string"
+            },
+            "period_label": {
+              "type": "string"
+            },
+            "listing_id": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "dataset": {
+              "type": "string"
+            }
+          }
+        },
+        "Usage": {
+          "type": "object",
+          "description": "Optional budget information for the caller.",
+          "properties": {
+            "remaining": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "reset_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "_meta": {
+      "dev.capinaut/protocol": {
+        "version": "0.1.0",
+        "core": false,
+        "capability": "prices"
+      }
+    }
+  },
+  {
+    "name": "get_issuer",
+    "description": "Details of one Issuer, with its Listings and identifiers.",
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "issuer_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "issuer_id"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "issuer": {
+          "allOf": [
+            {
+              "$ref": "#/$defs/IssuerRef"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "legal_name": {
+                  "type": "string"
+                },
+                "local_name": {
+                  "type": "string"
+                },
+                "sector": {
+                  "type": "string"
+                },
+                "website": {
+                  "type": "string",
+                  "format": "uri"
+                },
+                "fiscal_year_end": {
+                  "type": "string",
+                  "pattern": "^\\d{2}-\\d{2}$"
+                },
+                "reporting_currency": {
+                  "type": "string",
+                  "pattern": "^[A-Z]{3}$"
+                },
+                "listings": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/ListingRef"
+                  }
+                }
+              },
+              "required": [
+                "listings"
+              ]
+            }
+          ]
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        }
+      },
+      "required": [
+        "issuer",
+        "source"
+      ],
+      "$defs": {
+        "Identifiers": {
+          "type": "object",
+          "description": "Shared keys plus provider-specific ids.",
+          "properties": {
+            "lei": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{18}[0-9]{2}$"
+            },
+            "isin": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$"
+            },
+            "mic": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{4}$"
+            },
+            "ticker": {
+              "type": "string",
+              "minLength": 1
+            },
+            "provider_ids": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "e.g. {\"cik\": \"0000320193\"}"
+            }
+          },
+          "additionalProperties": false
+        },
+        "IssuerRef": {
+          "type": "object",
+          "required": [
+            "issuer_id",
+            "name"
+          ],
+          "properties": {
+            "issuer_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Provider-scoped, stable id of the Issuer."
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "lei": {
+              "type": "string"
+            },
+            "country": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            },
+            "identifiers": {
+              "$ref": "#/$defs/Identifiers"
+            }
+          }
+        },
+        "Licence": {
+          "type": "object",
+          "required": [
+            "redistribution"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "e.g. 'SEC public data', 'ECB reference rates', 'CEEWire subscription'"
+            },
+            "redistribution": {
+              "type": "string",
+              "enum": [
+                "allowed",
+                "restricted",
+                "not_licensed",
+                "unknown"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "notes": {
+              "type": "string"
+            }
+          }
+        },
+        "ListingRef": {
+          "type": "object",
+          "required": [
+            "listing_id",
+            "issuer_id",
+            "mic",
+            "ticker"
+          ],
+          "properties": {
+            "listing_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Provider-scoped, stable id of the Listing."
+            },
+            "issuer_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "mic": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{4}$"
+            },
+            "ticker": {
+              "type": "string",
+              "minLength": 1
+            },
+            "isin": {
+              "type": "string"
+            },
+            "trading_currency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "security_type": {
+              "type": "string",
+              "description": "e.g. ordinary_share, preferred_share, bond, warrant, fund_unit"
+            },
+            "identifiers": {
+              "$ref": "#/$defs/Identifiers"
+            }
+          }
+        },
+        "Locator": {
+          "type": "object",
+          "description": "Where in a document. Use the finest granularity available.",
+          "minProperties": 1,
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "page_end": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "section": {
+              "type": "string"
+            },
+            "table": {
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "column": {
+              "type": "string"
+            },
+            "cell": {
+              "type": "string"
+            },
+            "char_start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "char_end": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "chunk_id": {
+              "type": "string"
+            }
+          }
+        },
+        "Origin": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "as_filed",
+                "extracted",
+                "computed",
+                "translated"
+              ]
+            },
+            "method": {
+              "type": "string",
+              "description": "How it was produced: a model name (e.g. 'gemini-3.8-flash'), 'human', or a named algorithm. Required for extracted, computed and translated."
+            },
+            "inputs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceRef"
+              },
+              "description": "Required for computed: what the figure was computed from."
+            },
+            "from_language": {
+              "type": "string"
+            },
+            "to_language": {
+              "type": "string"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "extracted",
+                      "computed",
+                      "translated"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "method"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "computed"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "inputs"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "translated"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "from_language",
+                  "to_language"
+                ]
+              }
+            }
+          ]
+        },
+        "Period": {
+          "type": "object",
+          "required": [
+            "start",
+            "end",
+            "label",
+            "cumulative"
+          ],
+          "properties": {
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "description": "e.g. FY2025, H1 2026, Q3 2025"
+            },
+            "cumulative": {
+              "type": "boolean",
+              "description": "True when the value covers the whole period from its start (e.g. 9M year-to-date)."
+            },
+            "instant": {
+              "type": "boolean",
+              "description": "True for point-in-time values (balances); then start equals end."
+            }
+          }
+        },
+        "Source": {
+          "type": "object",
+          "description": "Required provenance on every fact, passage, price and rate.",
+          "required": [
+            "provider",
+            "as_of",
+            "licence",
+            "origin"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "document_id"
+              ]
+            },
+            {
+              "required": [
+                "url"
+              ]
+            },
+            {
+              "required": [
+                "dataset"
+              ]
+            }
+          ],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1
+            },
+            "document_id": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "dataset": {
+              "type": "string",
+              "description": "For feed data with no document (prices, FX): a dataset name."
+            },
+            "title": {
+              "type": "string"
+            },
+            "issuer_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "filed_at": {
+              "type": "string",
+              "description": "Date or date-time the document was filed or published."
+            },
+            "period": {
+              "$ref": "#/$defs/Period"
+            },
+            "as_of": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the provider last confirmed this value."
+            },
+            "language": {
+              "type": "string"
+            },
+            "licence": {
+              "$ref": "#/$defs/Licence"
+            },
+            "origin": {
+              "$ref": "#/$defs/Origin"
+            }
+          }
+        },
+        "SourceRef": {
+          "type": "object",
+          "description": "A pointer to another sourced element (for computed inputs).",
+          "minProperties": 1,
+          "properties": {
+            "document_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "concept": {
+              "type": "string"
+            },
+            "period_label": {
+              "type": "string"
+            },
+            "listing_id": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "dataset": {
+              "type": "string"
+            }
+          }
+        },
+        "Usage": {
+          "type": "object",
+          "description": "Optional budget information for the caller.",
+          "properties": {
+            "remaining": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "reset_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "_meta": {
+      "dev.capinaut/protocol": {
+        "version": "0.1.0",
+        "core": true
+      }
+    }
+  },
+  {
+    "name": "get_prices",
+    "description": "End-of-day prices for one Listing, in its trading currency.",
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "listing_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "from": {
+          "type": "string",
+          "format": "date"
+        },
+        "to": {
+          "type": "string",
+          "format": "date"
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "listing_id"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "listing": {
+          "$ref": "#/$defs/ListingRef"
+        },
+        "prices": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "date",
+              "close",
+              "price_type",
+              "source"
+            ],
+            "properties": {
+              "date": {
+                "type": "string",
+                "format": "date"
+              },
+              "close": {
+                "$ref": "#/$defs/Value"
+              },
+              "open": {
+                "$ref": "#/$defs/Value"
+              },
+              "high": {
+                "$ref": "#/$defs/Value"
+              },
+              "low": {
+                "$ref": "#/$defs/Value"
+              },
+              "volume": {
+                "$ref": "#/$defs/Value"
+              },
+              "price_type": {
+                "type": "string",
+                "enum": [
+                  "close",
+                  "last_trade",
+                  "average_trade",
+                  "clean_trade",
+                  "clean_snapshot"
+                ]
+              },
+              "source": {
+                "$ref": "#/$defs/Source"
+              }
+            }
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Pass back as cursor for the next page; null when done."
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        }
+      },
+      "required": [
+        "listing",
+        "prices",
+        "next_cursor"
+      ],
+      "$defs": {
+        "Decimal": {
+          "type": "string",
+          "pattern": "^-?\\d+(\\.\\d+)?$",
+          "description": "A decimal number as a string, so no precision is lost in JSON."
+        },
+        "Identifiers": {
+          "type": "object",
+          "description": "Shared keys plus provider-specific ids.",
+          "properties": {
+            "lei": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{18}[0-9]{2}$"
+            },
+            "isin": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$"
+            },
+            "mic": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{4}$"
+            },
+            "ticker": {
+              "type": "string",
+              "minLength": 1
+            },
+            "provider_ids": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "e.g. {\"cik\": \"0000320193\"}"
+            }
+          },
+          "additionalProperties": false
+        },
+        "Licence": {
+          "type": "object",
+          "required": [
+            "redistribution"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "e.g. 'SEC public data', 'ECB reference rates', 'CEEWire subscription'"
+            },
+            "redistribution": {
+              "type": "string",
+              "enum": [
+                "allowed",
+                "restricted",
+                "not_licensed",
+                "unknown"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "notes": {
+              "type": "string"
+            }
+          }
+        },
+        "ListingRef": {
+          "type": "object",
+          "required": [
+            "listing_id",
+            "issuer_id",
+            "mic",
+            "ticker"
+          ],
+          "properties": {
+            "listing_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Provider-scoped, stable id of the Listing."
+            },
+            "issuer_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "mic": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{4}$"
+            },
+            "ticker": {
+              "type": "string",
+              "minLength": 1
+            },
+            "isin": {
+              "type": "string"
+            },
+            "trading_currency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "security_type": {
+              "type": "string",
+              "description": "e.g. ordinary_share, preferred_share, bond, warrant, fund_unit"
+            },
+            "identifiers": {
+              "$ref": "#/$defs/Identifiers"
+            }
+          }
+        },
+        "Locator": {
+          "type": "object",
+          "description": "Where in a document. Use the finest granularity available.",
+          "minProperties": 1,
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "page_end": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "section": {
+              "type": "string"
+            },
+            "table": {
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "column": {
+              "type": "string"
+            },
+            "cell": {
+              "type": "string"
+            },
+            "char_start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "char_end": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "chunk_id": {
+              "type": "string"
+            }
+          }
+        },
+        "Origin": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "as_filed",
+                "extracted",
+                "computed",
+                "translated"
+              ]
+            },
+            "method": {
+              "type": "string",
+              "description": "How it was produced: a model name (e.g. 'gemini-3.8-flash'), 'human', or a named algorithm. Required for extracted, computed and translated."
+            },
+            "inputs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceRef"
+              },
+              "description": "Required for computed: what the figure was computed from."
+            },
+            "from_language": {
+              "type": "string"
+            },
+            "to_language": {
+              "type": "string"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "extracted",
+                      "computed",
+                      "translated"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "method"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "computed"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "inputs"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "translated"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "from_language",
+                  "to_language"
+                ]
+              }
+            }
+          ]
+        },
+        "Period": {
+          "type": "object",
+          "required": [
+            "start",
+            "end",
+            "label",
+            "cumulative"
+          ],
+          "properties": {
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "description": "e.g. FY2025, H1 2026, Q3 2025"
+            },
+            "cumulative": {
+              "type": "boolean",
+              "description": "True when the value covers the whole period from its start (e.g. 9M year-to-date)."
+            },
+            "instant": {
+              "type": "boolean",
+              "description": "True for point-in-time values (balances); then start equals end."
+            }
+          }
+        },
+        "Source": {
+          "type": "object",
+          "description": "Required provenance on every fact, passage, price and rate.",
+          "required": [
+            "provider",
+            "as_of",
+            "licence",
+            "origin"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "document_id"
+              ]
+            },
+            {
+              "required": [
+                "url"
+              ]
+            },
+            {
+              "required": [
+                "dataset"
+              ]
+            }
+          ],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1
+            },
+            "document_id": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "dataset": {
+              "type": "string",
+              "description": "For feed data with no document (prices, FX): a dataset name."
+            },
+            "title": {
+              "type": "string"
+            },
+            "issuer_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "filed_at": {
+              "type": "string",
+              "description": "Date or date-time the document was filed or published."
+            },
+            "period": {
+              "$ref": "#/$defs/Period"
+            },
+            "as_of": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the provider last confirmed this value."
+            },
+            "language": {
+              "type": "string"
+            },
+            "licence": {
+              "$ref": "#/$defs/Licence"
+            },
+            "origin": {
+              "$ref": "#/$defs/Origin"
+            }
+          }
+        },
+        "SourceRef": {
+          "type": "object",
+          "description": "A pointer to another sourced element (for computed inputs).",
+          "minProperties": 1,
+          "properties": {
+            "document_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "concept": {
+              "type": "string"
+            },
+            "period_label": {
+              "type": "string"
+            },
+            "listing_id": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "dataset": {
+              "type": "string"
+            }
+          }
+        },
+        "Usage": {
+          "type": "object",
+          "description": "Optional budget information for the caller.",
+          "properties": {
+            "remaining": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "reset_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        "Value": {
+          "type": "object",
+          "required": [
+            "value",
+            "unit",
+            "scale"
+          ],
+          "properties": {
+            "value": {
+              "$ref": "#/$defs/Decimal"
+            },
+            "unit": {
+              "type": "string",
+              "enum": [
+                "currency",
+                "shares",
+                "pure",
+                "percent",
+                "per_share",
+                "count",
+                "other"
+              ]
+            },
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$",
+              "description": "Required when unit is currency or per_share."
+            },
+            "scale": {
+              "type": "integer",
+              "description": "Power of ten the value is reported in: 0 units, 3 thousands, 6 millions."
+            },
+            "unit_label": {
+              "type": "string",
+              "description": "Free text when unit is other."
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "unit": {
+                    "enum": [
+                      "currency",
+                      "per_share"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "currency"
+                ]
+              }
+            }
+          ]
+        }
+      }
+    },
+    "_meta": {
+      "dev.capinaut/protocol": {
+        "version": "0.1.0",
+        "core": false,
+        "capability": "prices"
+      }
+    }
+  },
+  {
+    "name": "list_concepts",
+    "description": "Concepts an Issuer reports as facts (e.g. ifrs-full:Revenue), with the periods available.",
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "issuer_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "query": {
+          "type": "string"
+        },
+        "period_from": {
+          "type": "string",
+          "format": "date"
+        },
+        "period_to": {
+          "type": "string",
+          "format": "date"
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "issuer_id"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "concepts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "concept",
+              "label"
+            ],
+            "properties": {
+              "concept": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Namespaced: taxonomy prefix and name, e.g. ifrs-full:Revenue, us-gaap:NetIncomeLoss, or a provider prefix for extracted items."
+              },
+              "label": {
+                "type": "string",
+                "minLength": 1
+              },
+              "taxonomy": {
+                "type": "string"
+              },
+              "unit": {
+                "type": "string"
+              },
+              "periods": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Period labels available."
+              }
+            }
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Pass back as cursor for the next page; null when done."
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        }
+      },
+      "required": [
+        "concepts",
+        "next_cursor"
+      ],
+      "$defs": {
+        "Usage": {
+          "type": "object",
+          "description": "Optional budget information for the caller.",
+          "properties": {
+            "remaining": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "reset_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "_meta": {
+      "dev.capinaut/protocol": {
+        "version": "0.1.0",
+        "core": true
+      }
+    }
+  },
+  {
+    "name": "list_events",
+    "description": "The Event stream of one Region, in order. Callers filter against their own Coverage locally; the provider never learns it.",
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "region": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cursor": {
+          "type": "string",
+          "description": "Position marker from a previous call; omit to start from now."
+        },
+        "kinds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "region"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "position",
+              "kind",
+              "recorded_at",
+              "backfill",
+              "source"
+            ],
+            "properties": {
+              "position": {
+                "type": "string",
+                "minLength": 1,
+                "description": "Opaque, strictly increasing within the Region."
+              },
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "filing",
+                  "price_eod",
+                  "fx",
+                  "corporate_action",
+                  "other"
+                ]
+              },
+              "issuer_id": {
+                "type": "string"
+              },
+              "listing_id": {
+                "type": "string"
+              },
+              "document_id": {
+                "type": "string"
+              },
+              "occurred_at": {
+                "type": "string"
+              },
+              "recorded_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "backfill": {
+                "type": "boolean",
+                "description": "True for historical loads; monitoring usually skips these."
+              },
+              "title": {
+                "type": "string"
+              },
+              "source": {
+                "$ref": "#/$defs/Source"
+              }
+            }
+          }
+        },
+        "next_cursor": {
+          "type": "string",
+          "description": "Position marker to resume from. Always present, even when no events."
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        }
+      },
+      "required": [
+        "events",
+        "next_cursor"
+      ],
+      "$defs": {
+        "Licence": {
+          "type": "object",
+          "required": [
+            "redistribution"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "e.g. 'SEC public data', 'ECB reference rates', 'CEEWire subscription'"
+            },
+            "redistribution": {
+              "type": "string",
+              "enum": [
+                "allowed",
+                "restricted",
+                "not_licensed",
+                "unknown"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "notes": {
+              "type": "string"
+            }
+          }
+        },
+        "Locator": {
+          "type": "object",
+          "description": "Where in a document. Use the finest granularity available.",
+          "minProperties": 1,
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "page_end": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "section": {
+              "type": "string"
+            },
+            "table": {
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "column": {
+              "type": "string"
+            },
+            "cell": {
+              "type": "string"
+            },
+            "char_start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "char_end": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "chunk_id": {
+              "type": "string"
+            }
+          }
+        },
+        "Origin": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "as_filed",
+                "extracted",
+                "computed",
+                "translated"
+              ]
+            },
+            "method": {
+              "type": "string",
+              "description": "How it was produced: a model name (e.g. 'gemini-3.8-flash'), 'human', or a named algorithm. Required for extracted, computed and translated."
+            },
+            "inputs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceRef"
+              },
+              "description": "Required for computed: what the figure was computed from."
+            },
+            "from_language": {
+              "type": "string"
+            },
+            "to_language": {
+              "type": "string"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "extracted",
+                      "computed",
+                      "translated"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "method"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "computed"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "inputs"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "translated"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "from_language",
+                  "to_language"
+                ]
+              }
+            }
+          ]
+        },
+        "Period": {
+          "type": "object",
+          "required": [
+            "start",
+            "end",
+            "label",
+            "cumulative"
+          ],
+          "properties": {
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "description": "e.g. FY2025, H1 2026, Q3 2025"
+            },
+            "cumulative": {
+              "type": "boolean",
+              "description": "True when the value covers the whole period from its start (e.g. 9M year-to-date)."
+            },
+            "instant": {
+              "type": "boolean",
+              "description": "True for point-in-time values (balances); then start equals end."
+            }
+          }
+        },
+        "Source": {
+          "type": "object",
+          "description": "Required provenance on every fact, passage, price and rate.",
+          "required": [
+            "provider",
+            "as_of",
+            "licence",
+            "origin"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "document_id"
+              ]
+            },
+            {
+              "required": [
+                "url"
+              ]
+            },
+            {
+              "required": [
+                "dataset"
+              ]
+            }
+          ],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1
+            },
+            "document_id": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "dataset": {
+              "type": "string",
+              "description": "For feed data with no document (prices, FX): a dataset name."
+            },
+            "title": {
+              "type": "string"
+            },
+            "issuer_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "filed_at": {
+              "type": "string",
+              "description": "Date or date-time the document was filed or published."
+            },
+            "period": {
+              "$ref": "#/$defs/Period"
+            },
+            "as_of": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the provider last confirmed this value."
+            },
+            "language": {
+              "type": "string"
+            },
+            "licence": {
+              "$ref": "#/$defs/Licence"
+            },
+            "origin": {
+              "$ref": "#/$defs/Origin"
+            }
+          }
+        },
+        "SourceRef": {
+          "type": "object",
+          "description": "A pointer to another sourced element (for computed inputs).",
+          "minProperties": 1,
+          "properties": {
+            "document_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "concept": {
+              "type": "string"
+            },
+            "period_label": {
+              "type": "string"
+            },
+            "listing_id": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "dataset": {
+              "type": "string"
+            }
+          }
+        },
+        "Usage": {
+          "type": "object",
+          "description": "Optional budget information for the caller.",
+          "properties": {
+            "remaining": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "reset_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "_meta": {
+      "dev.capinaut/protocol": {
+        "version": "0.1.0",
+        "core": false,
+        "capability": "events"
+      }
+    }
+  },
+  {
+    "name": "list_filings",
+    "description": "Filings and disclosures of one Issuer, newest first.",
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "issuer_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "from": {
+          "type": "string",
+          "format": "date"
+        },
+        "to": {
+          "type": "string",
+          "format": "date"
+        },
+        "types": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "language": {
+          "type": "string"
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "issuer_id"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "filings": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "document_id",
+              "issuer_id",
+              "title",
+              "filed_at",
+              "source"
+            ],
+            "properties": {
+              "document_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "issuer_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title_en": {
+                "type": "string"
+              },
+              "type": {
+                "type": "string",
+                "description": "Provider's type label, e.g. annual_report, interim_report, material_event."
+              },
+              "filed_at": {
+                "type": "string"
+              },
+              "period": {
+                "$ref": "#/$defs/Period"
+              },
+              "language": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              },
+              "pages": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "summary": {
+                "type": "object",
+                "required": [
+                  "text",
+                  "source"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "source": {
+                    "$ref": "#/$defs/Source"
+                  }
+                },
+                "description": "Optional; a model-written summary must carry origin computed or translated."
+              },
+              "source": {
+                "$ref": "#/$defs/Source"
+              }
+            }
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Pass back as cursor for the next page; null when done."
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        }
+      },
+      "required": [
+        "filings",
+        "next_cursor"
+      ],
+      "$defs": {
+        "Licence": {
+          "type": "object",
+          "required": [
+            "redistribution"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "e.g. 'SEC public data', 'ECB reference rates', 'CEEWire subscription'"
+            },
+            "redistribution": {
+              "type": "string",
+              "enum": [
+                "allowed",
+                "restricted",
+                "not_licensed",
+                "unknown"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "notes": {
+              "type": "string"
+            }
+          }
+        },
+        "Locator": {
+          "type": "object",
+          "description": "Where in a document. Use the finest granularity available.",
+          "minProperties": 1,
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "page_end": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "section": {
+              "type": "string"
+            },
+            "table": {
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "column": {
+              "type": "string"
+            },
+            "cell": {
+              "type": "string"
+            },
+            "char_start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "char_end": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "chunk_id": {
+              "type": "string"
+            }
+          }
+        },
+        "Origin": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "as_filed",
+                "extracted",
+                "computed",
+                "translated"
+              ]
+            },
+            "method": {
+              "type": "string",
+              "description": "How it was produced: a model name (e.g. 'gemini-3.8-flash'), 'human', or a named algorithm. Required for extracted, computed and translated."
+            },
+            "inputs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceRef"
+              },
+              "description": "Required for computed: what the figure was computed from."
+            },
+            "from_language": {
+              "type": "string"
+            },
+            "to_language": {
+              "type": "string"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "extracted",
+                      "computed",
+                      "translated"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "method"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "computed"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "inputs"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "translated"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "from_language",
+                  "to_language"
+                ]
+              }
+            }
+          ]
+        },
+        "Period": {
+          "type": "object",
+          "required": [
+            "start",
+            "end",
+            "label",
+            "cumulative"
+          ],
+          "properties": {
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "description": "e.g. FY2025, H1 2026, Q3 2025"
+            },
+            "cumulative": {
+              "type": "boolean",
+              "description": "True when the value covers the whole period from its start (e.g. 9M year-to-date)."
+            },
+            "instant": {
+              "type": "boolean",
+              "description": "True for point-in-time values (balances); then start equals end."
+            }
+          }
+        },
+        "Source": {
+          "type": "object",
+          "description": "Required provenance on every fact, passage, price and rate.",
+          "required": [
+            "provider",
+            "as_of",
+            "licence",
+            "origin"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "document_id"
+              ]
+            },
+            {
+              "required": [
+                "url"
+              ]
+            },
+            {
+              "required": [
+                "dataset"
+              ]
+            }
+          ],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1
+            },
+            "document_id": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "dataset": {
+              "type": "string",
+              "description": "For feed data with no document (prices, FX): a dataset name."
+            },
+            "title": {
+              "type": "string"
+            },
+            "issuer_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "filed_at": {
+              "type": "string",
+              "description": "Date or date-time the document was filed or published."
+            },
+            "period": {
+              "$ref": "#/$defs/Period"
+            },
+            "as_of": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the provider last confirmed this value."
+            },
+            "language": {
+              "type": "string"
+            },
+            "licence": {
+              "$ref": "#/$defs/Licence"
+            },
+            "origin": {
+              "$ref": "#/$defs/Origin"
+            }
+          }
+        },
+        "SourceRef": {
+          "type": "object",
+          "description": "A pointer to another sourced element (for computed inputs).",
+          "minProperties": 1,
+          "properties": {
+            "document_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "concept": {
+              "type": "string"
+            },
+            "period_label": {
+              "type": "string"
+            },
+            "listing_id": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "dataset": {
+              "type": "string"
+            }
+          }
+        },
+        "Usage": {
+          "type": "object",
+          "description": "Optional budget information for the caller.",
+          "properties": {
+            "remaining": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "reset_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "_meta": {
+      "dev.capinaut/protocol": {
+        "version": "0.1.0",
+        "core": true
+      }
+    }
+  },
+  {
+    "name": "read_document",
+    "description": "Read a document by page or section, or open the exact spot a locator points to.",
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "locator": {
+          "$ref": "#/$defs/Locator"
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "max_chars": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "document_id"
+      ],
+      "additionalProperties": false,
+      "$defs": {
+        "Locator": {
+          "type": "object",
+          "description": "Where in a document. Use the finest granularity available.",
+          "minProperties": 1,
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "page_end": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "section": {
+              "type": "string"
+            },
+            "table": {
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "column": {
+              "type": "string"
+            },
+            "cell": {
+              "type": "string"
+            },
+            "char_start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "char_end": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "chunk_id": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "document": {
+          "type": "object",
+          "required": [
+            "document_id",
+            "title"
+          ],
+          "properties": {
+            "document_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1
+            },
+            "issuer_id": {
+              "type": "string"
+            },
+            "language": {
+              "type": "string"
+            },
+            "pages": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "filed_at": {
+              "type": "string"
+            }
+          }
+        },
+        "text": {
+          "type": "string"
+        },
+        "translation": {
+          "type": "object",
+          "required": [
+            "text",
+            "source"
+          ],
+          "properties": {
+            "text": {
+              "type": "string",
+              "minLength": 1
+            },
+            "source": {
+              "$ref": "#/$defs/Source"
+            }
+          }
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Pass back as cursor for the next page; null when done."
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        }
+      },
+      "required": [
+        "document",
+        "text",
+        "source",
+        "next_cursor"
+      ],
+      "$defs": {
+        "Licence": {
+          "type": "object",
+          "required": [
+            "redistribution"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "e.g. 'SEC public data', 'ECB reference rates', 'CEEWire subscription'"
+            },
+            "redistribution": {
+              "type": "string",
+              "enum": [
+                "allowed",
+                "restricted",
+                "not_licensed",
+                "unknown"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "notes": {
+              "type": "string"
+            }
+          }
+        },
+        "Locator": {
+          "type": "object",
+          "description": "Where in a document. Use the finest granularity available.",
+          "minProperties": 1,
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "page_end": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "section": {
+              "type": "string"
+            },
+            "table": {
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "column": {
+              "type": "string"
+            },
+            "cell": {
+              "type": "string"
+            },
+            "char_start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "char_end": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "chunk_id": {
+              "type": "string"
+            }
+          }
+        },
+        "Origin": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "as_filed",
+                "extracted",
+                "computed",
+                "translated"
+              ]
+            },
+            "method": {
+              "type": "string",
+              "description": "How it was produced: a model name (e.g. 'gemini-3.8-flash'), 'human', or a named algorithm. Required for extracted, computed and translated."
+            },
+            "inputs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceRef"
+              },
+              "description": "Required for computed: what the figure was computed from."
+            },
+            "from_language": {
+              "type": "string"
+            },
+            "to_language": {
+              "type": "string"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "extracted",
+                      "computed",
+                      "translated"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "method"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "computed"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "inputs"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "translated"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "from_language",
+                  "to_language"
+                ]
+              }
+            }
+          ]
+        },
+        "Period": {
+          "type": "object",
+          "required": [
+            "start",
+            "end",
+            "label",
+            "cumulative"
+          ],
+          "properties": {
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "description": "e.g. FY2025, H1 2026, Q3 2025"
+            },
+            "cumulative": {
+              "type": "boolean",
+              "description": "True when the value covers the whole period from its start (e.g. 9M year-to-date)."
+            },
+            "instant": {
+              "type": "boolean",
+              "description": "True for point-in-time values (balances); then start equals end."
+            }
+          }
+        },
+        "Source": {
+          "type": "object",
+          "description": "Required provenance on every fact, passage, price and rate.",
+          "required": [
+            "provider",
+            "as_of",
+            "licence",
+            "origin"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "document_id"
+              ]
+            },
+            {
+              "required": [
+                "url"
+              ]
+            },
+            {
+              "required": [
+                "dataset"
+              ]
+            }
+          ],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1
+            },
+            "document_id": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "dataset": {
+              "type": "string",
+              "description": "For feed data with no document (prices, FX): a dataset name."
+            },
+            "title": {
+              "type": "string"
+            },
+            "issuer_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "filed_at": {
+              "type": "string",
+              "description": "Date or date-time the document was filed or published."
+            },
+            "period": {
+              "$ref": "#/$defs/Period"
+            },
+            "as_of": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the provider last confirmed this value."
+            },
+            "language": {
+              "type": "string"
+            },
+            "licence": {
+              "$ref": "#/$defs/Licence"
+            },
+            "origin": {
+              "$ref": "#/$defs/Origin"
+            }
+          }
+        },
+        "SourceRef": {
+          "type": "object",
+          "description": "A pointer to another sourced element (for computed inputs).",
+          "minProperties": 1,
+          "properties": {
+            "document_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "concept": {
+              "type": "string"
+            },
+            "period_label": {
+              "type": "string"
+            },
+            "listing_id": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "dataset": {
+              "type": "string"
+            }
+          }
+        },
+        "Usage": {
+          "type": "object",
+          "description": "Optional budget information for the caller.",
+          "properties": {
+            "remaining": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "reset_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "_meta": {
+      "dev.capinaut/protocol": {
+        "version": "0.1.0",
+        "core": true
+      }
+    }
+  },
+  {
+    "name": "resolve",
+    "description": "Resolve a company name or identifier to Issuers and their Listings.",
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Free text: name, ticker or identifier."
+        },
+        "lei": {
+          "type": "string"
+        },
+        "isin": {
+          "type": "string"
+        },
+        "mic": {
+          "type": "string"
+        },
+        "ticker": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "matches": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "issuer",
+              "listings",
+              "source"
+            ],
+            "properties": {
+              "issuer": {
+                "$ref": "#/$defs/IssuerRef"
+              },
+              "listings": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/ListingRef"
+                }
+              },
+              "score": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1
+              },
+              "source": {
+                "$ref": "#/$defs/Source"
+              }
+            }
+          }
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        }
+      },
+      "required": [
+        "matches"
+      ],
+      "$defs": {
+        "Identifiers": {
+          "type": "object",
+          "description": "Shared keys plus provider-specific ids.",
+          "properties": {
+            "lei": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{18}[0-9]{2}$"
+            },
+            "isin": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}[A-Z0-9]{9}[0-9]$"
+            },
+            "mic": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{4}$"
+            },
+            "ticker": {
+              "type": "string",
+              "minLength": 1
+            },
+            "provider_ids": {
+              "type": "object",
+              "additionalProperties": {
+                "type": "string"
+              },
+              "description": "e.g. {\"cik\": \"0000320193\"}"
+            }
+          },
+          "additionalProperties": false
+        },
+        "IssuerRef": {
+          "type": "object",
+          "required": [
+            "issuer_id",
+            "name"
+          ],
+          "properties": {
+            "issuer_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Provider-scoped, stable id of the Issuer."
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "lei": {
+              "type": "string"
+            },
+            "country": {
+              "type": "string",
+              "pattern": "^[A-Z]{2}$"
+            },
+            "identifiers": {
+              "$ref": "#/$defs/Identifiers"
+            }
+          }
+        },
+        "Licence": {
+          "type": "object",
+          "required": [
+            "redistribution"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "e.g. 'SEC public data', 'ECB reference rates', 'CEEWire subscription'"
+            },
+            "redistribution": {
+              "type": "string",
+              "enum": [
+                "allowed",
+                "restricted",
+                "not_licensed",
+                "unknown"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "notes": {
+              "type": "string"
+            }
+          }
+        },
+        "ListingRef": {
+          "type": "object",
+          "required": [
+            "listing_id",
+            "issuer_id",
+            "mic",
+            "ticker"
+          ],
+          "properties": {
+            "listing_id": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Provider-scoped, stable id of the Listing."
+            },
+            "issuer_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "mic": {
+              "type": "string",
+              "pattern": "^[A-Z0-9]{4}$"
+            },
+            "ticker": {
+              "type": "string",
+              "minLength": 1
+            },
+            "isin": {
+              "type": "string"
+            },
+            "trading_currency": {
+              "type": "string",
+              "pattern": "^[A-Z]{3}$"
+            },
+            "security_type": {
+              "type": "string",
+              "description": "e.g. ordinary_share, preferred_share, bond, warrant, fund_unit"
+            },
+            "identifiers": {
+              "$ref": "#/$defs/Identifiers"
+            }
+          }
+        },
+        "Locator": {
+          "type": "object",
+          "description": "Where in a document. Use the finest granularity available.",
+          "minProperties": 1,
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "page_end": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "section": {
+              "type": "string"
+            },
+            "table": {
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "column": {
+              "type": "string"
+            },
+            "cell": {
+              "type": "string"
+            },
+            "char_start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "char_end": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "chunk_id": {
+              "type": "string"
+            }
+          }
+        },
+        "Origin": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "as_filed",
+                "extracted",
+                "computed",
+                "translated"
+              ]
+            },
+            "method": {
+              "type": "string",
+              "description": "How it was produced: a model name (e.g. 'gemini-3.8-flash'), 'human', or a named algorithm. Required for extracted, computed and translated."
+            },
+            "inputs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceRef"
+              },
+              "description": "Required for computed: what the figure was computed from."
+            },
+            "from_language": {
+              "type": "string"
+            },
+            "to_language": {
+              "type": "string"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "extracted",
+                      "computed",
+                      "translated"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "method"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "computed"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "inputs"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "translated"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "from_language",
+                  "to_language"
+                ]
+              }
+            }
+          ]
+        },
+        "Period": {
+          "type": "object",
+          "required": [
+            "start",
+            "end",
+            "label",
+            "cumulative"
+          ],
+          "properties": {
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "description": "e.g. FY2025, H1 2026, Q3 2025"
+            },
+            "cumulative": {
+              "type": "boolean",
+              "description": "True when the value covers the whole period from its start (e.g. 9M year-to-date)."
+            },
+            "instant": {
+              "type": "boolean",
+              "description": "True for point-in-time values (balances); then start equals end."
+            }
+          }
+        },
+        "Source": {
+          "type": "object",
+          "description": "Required provenance on every fact, passage, price and rate.",
+          "required": [
+            "provider",
+            "as_of",
+            "licence",
+            "origin"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "document_id"
+              ]
+            },
+            {
+              "required": [
+                "url"
+              ]
+            },
+            {
+              "required": [
+                "dataset"
+              ]
+            }
+          ],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1
+            },
+            "document_id": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "dataset": {
+              "type": "string",
+              "description": "For feed data with no document (prices, FX): a dataset name."
+            },
+            "title": {
+              "type": "string"
+            },
+            "issuer_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "filed_at": {
+              "type": "string",
+              "description": "Date or date-time the document was filed or published."
+            },
+            "period": {
+              "$ref": "#/$defs/Period"
+            },
+            "as_of": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the provider last confirmed this value."
+            },
+            "language": {
+              "type": "string"
+            },
+            "licence": {
+              "$ref": "#/$defs/Licence"
+            },
+            "origin": {
+              "$ref": "#/$defs/Origin"
+            }
+          }
+        },
+        "SourceRef": {
+          "type": "object",
+          "description": "A pointer to another sourced element (for computed inputs).",
+          "minProperties": 1,
+          "properties": {
+            "document_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "concept": {
+              "type": "string"
+            },
+            "period_label": {
+              "type": "string"
+            },
+            "listing_id": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "dataset": {
+              "type": "string"
+            }
+          }
+        },
+        "Usage": {
+          "type": "object",
+          "description": "Optional budget information for the caller.",
+          "properties": {
+            "remaining": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "reset_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "_meta": {
+      "dev.capinaut/protocol": {
+        "version": "0.1.0",
+        "core": true
+      }
+    }
+  },
+  {
+    "name": "search_documents",
+    "description": "Search document text. Returns passages, each with a source block whose locator points to the exact spot.",
+    "annotations": {
+      "readOnlyHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "minLength": 1
+        },
+        "issuer_id": {
+          "type": "string"
+        },
+        "document_ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "from": {
+          "type": "string",
+          "format": "date"
+        },
+        "to": {
+          "type": "string",
+          "format": "date"
+        },
+        "language": {
+          "type": "string"
+        },
+        "cursor": {
+          "type": "string"
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "passages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "document_id",
+              "text",
+              "source"
+            ],
+            "properties": {
+              "document_id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1
+              },
+              "language": {
+                "type": "string"
+              },
+              "translation": {
+                "type": "object",
+                "required": [
+                  "text",
+                  "source"
+                ],
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "source": {
+                    "$ref": "#/$defs/Source"
+                  }
+                }
+              },
+              "score": {
+                "type": "number"
+              },
+              "source": {
+                "$ref": "#/$defs/Source"
+              }
+            }
+          }
+        },
+        "next_cursor": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Pass back as cursor for the next page; null when done."
+        },
+        "usage": {
+          "$ref": "#/$defs/Usage"
+        }
+      },
+      "required": [
+        "passages",
+        "next_cursor"
+      ],
+      "$defs": {
+        "Licence": {
+          "type": "object",
+          "required": [
+            "redistribution"
+          ],
+          "properties": {
+            "name": {
+              "type": "string",
+              "description": "e.g. 'SEC public data', 'ECB reference rates', 'CEEWire subscription'"
+            },
+            "redistribution": {
+              "type": "string",
+              "enum": [
+                "allowed",
+                "restricted",
+                "not_licensed",
+                "unknown"
+              ]
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "notes": {
+              "type": "string"
+            }
+          }
+        },
+        "Locator": {
+          "type": "object",
+          "description": "Where in a document. Use the finest granularity available.",
+          "minProperties": 1,
+          "properties": {
+            "page": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "page_end": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "section": {
+              "type": "string"
+            },
+            "table": {
+              "type": "string"
+            },
+            "row": {
+              "type": "string"
+            },
+            "column": {
+              "type": "string"
+            },
+            "cell": {
+              "type": "string"
+            },
+            "char_start": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "char_end": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "chunk_id": {
+              "type": "string"
+            }
+          }
+        },
+        "Origin": {
+          "type": "object",
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "type": "string",
+              "enum": [
+                "as_filed",
+                "extracted",
+                "computed",
+                "translated"
+              ]
+            },
+            "method": {
+              "type": "string",
+              "description": "How it was produced: a model name (e.g. 'gemini-3.8-flash'), 'human', or a named algorithm. Required for extracted, computed and translated."
+            },
+            "inputs": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/SourceRef"
+              },
+              "description": "Required for computed: what the figure was computed from."
+            },
+            "from_language": {
+              "type": "string"
+            },
+            "to_language": {
+              "type": "string"
+            }
+          },
+          "allOf": [
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "enum": [
+                      "extracted",
+                      "computed",
+                      "translated"
+                    ]
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "method"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "computed"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "inputs"
+                ]
+              }
+            },
+            {
+              "if": {
+                "properties": {
+                  "kind": {
+                    "const": "translated"
+                  }
+                }
+              },
+              "then": {
+                "required": [
+                  "from_language",
+                  "to_language"
+                ]
+              }
+            }
+          ]
+        },
+        "Period": {
+          "type": "object",
+          "required": [
+            "start",
+            "end",
+            "label",
+            "cumulative"
+          ],
+          "properties": {
+            "start": {
+              "type": "string",
+              "format": "date"
+            },
+            "end": {
+              "type": "string",
+              "format": "date"
+            },
+            "label": {
+              "type": "string",
+              "minLength": 1,
+              "description": "e.g. FY2025, H1 2026, Q3 2025"
+            },
+            "cumulative": {
+              "type": "boolean",
+              "description": "True when the value covers the whole period from its start (e.g. 9M year-to-date)."
+            },
+            "instant": {
+              "type": "boolean",
+              "description": "True for point-in-time values (balances); then start equals end."
+            }
+          }
+        },
+        "Source": {
+          "type": "object",
+          "description": "Required provenance on every fact, passage, price and rate.",
+          "required": [
+            "provider",
+            "as_of",
+            "licence",
+            "origin"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "document_id"
+              ]
+            },
+            {
+              "required": [
+                "url"
+              ]
+            },
+            {
+              "required": [
+                "dataset"
+              ]
+            }
+          ],
+          "properties": {
+            "provider": {
+              "type": "string",
+              "minLength": 1
+            },
+            "document_id": {
+              "type": "string"
+            },
+            "url": {
+              "type": "string",
+              "format": "uri"
+            },
+            "dataset": {
+              "type": "string",
+              "description": "For feed data with no document (prices, FX): a dataset name."
+            },
+            "title": {
+              "type": "string"
+            },
+            "issuer_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "filed_at": {
+              "type": "string",
+              "description": "Date or date-time the document was filed or published."
+            },
+            "period": {
+              "$ref": "#/$defs/Period"
+            },
+            "as_of": {
+              "type": "string",
+              "format": "date-time",
+              "description": "When the provider last confirmed this value."
+            },
+            "language": {
+              "type": "string"
+            },
+            "licence": {
+              "$ref": "#/$defs/Licence"
+            },
+            "origin": {
+              "$ref": "#/$defs/Origin"
+            }
+          }
+        },
+        "SourceRef": {
+          "type": "object",
+          "description": "A pointer to another sourced element (for computed inputs).",
+          "minProperties": 1,
+          "properties": {
+            "document_id": {
+              "type": "string"
+            },
+            "locator": {
+              "$ref": "#/$defs/Locator"
+            },
+            "concept": {
+              "type": "string"
+            },
+            "period_label": {
+              "type": "string"
+            },
+            "listing_id": {
+              "type": "string"
+            },
+            "date": {
+              "type": "string",
+              "format": "date"
+            },
+            "dataset": {
+              "type": "string"
+            }
+          }
+        },
+        "Usage": {
+          "type": "object",
+          "description": "Optional budget information for the caller.",
+          "properties": {
+            "remaining": {
+              "type": "number"
+            },
+            "unit": {
+              "type": "string"
+            },
+            "reset_at": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        }
+      }
+    },
+    "_meta": {
+      "dev.capinaut/protocol": {
+        "version": "0.1.0",
+        "core": true
+      }
+    }
+  }
+]

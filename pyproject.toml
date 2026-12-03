@@ -1,0 +1,55 @@
+[project]
+name = "capinaut-edgar"
+version = "0.1.0"
+description = "Capinaut EDGAR: the free reference Data Provider for US SEC EDGAR data (Capinaut Data Provider Protocol 0.1.0)"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+authors = [{ name = "Capinaut contributors", email = "hello@capinaut.com" }]
+keywords = ["mcp", "sec", "edgar", "xbrl", "capinaut", "financial-data"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "License :: OSI Approved :: Apache Software License",
+  "Topic :: Office/Business :: Financial",
+]
+dependencies = [
+  "edgartools>=6.5.0,<7",
+  "mcp>=2.3.0,<3",
+  "httpx>=0.27",
+  "jsonschema>=4.20",
+  "uvicorn>=0.30",
+  "starlette>=0.40",
+]
+
+[project.urls]
+Homepage = "https://github.com/capinaut/provider-edgar"
+Protocol = "https://github.com/capinaut/protocol"
+
+[project.scripts]
+capinaut-edgar = "capinaut_edgar.cli:main"
+
+[dependency-groups]
+dev = [
+  "pytest>=8",
+  "pytest-asyncio>=0.24",
+  "ruff>=0.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/capinaut_edgar"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "W"]
