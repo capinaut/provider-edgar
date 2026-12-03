@@ -304,12 +304,21 @@ class Issuers:
         return {"issuer": issuer, "source": submissions_source(cik, f"SEC submissions for {name}")}
 
 
+US_STATES = set(
+    "AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK "
+    "OR PA RI SC SD TN TX UT VT VA WA WV WI WY".split()
+)
+
+
 def _country(sub: dict[str, Any]) -> str | None:
-    address = (sub.get("addresses") or {}).get("business") or (sub.get("addresses") or {}).get("mailing") or {}
-    if address.get("isForeignLocation") == 0 and address.get("stateOrCountry"):
-        return "US"
-    name = (address.get("country") or address.get("stateOrCountryDescription") or "").strip().lower()
-    return COUNTRIES.get(name)
+    addresses = sub.get("addresses") or {}
+    for address in (addresses.get("business") or {}, addresses.get("mailing") or {}):
+        if address.get("isForeignLocation") != 1 and address.get("stateOrCountry") in US_STATES:
+            return "US"
+        name = (address.get("country") or "").strip().lower()
+        if name in COUNTRIES:
+            return COUNTRIES[name]
+    return None
 
 
 def _url(value: Any) -> str | None:

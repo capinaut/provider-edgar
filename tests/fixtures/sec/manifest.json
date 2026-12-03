@@ -1,0 +1,32 @@
+{
+ "https://data.sec.gov/api/xbrl/companyfacts/CIK0000320193.json": {
+  "file": "587c133c2376b2e8cc5f.gz"
+ },
+ "https://data.sec.gov/api/xbrl/companyfacts/CIK0001046179.json": {
+  "file": "74d9a76289443d0e7bed.gz"
+ },
+ "https://data.sec.gov/submissions/CIK0000000001.json": {
+  "status": 404
+ },
+ "https://data.sec.gov/submissions/CIK0000320193.json": {
+  "file": "91bdab619e8f37da2f62.gz"
+ },
+ "https://data.sec.gov/submissions/CIK0001046179.json": {
+  "file": "aa452bc7d838bff4989d.gz"
+ },
+ "https://efts.sec.gov/LATEST/search-index?q=services+revenue&ciks=0000320193": {
+  "file": "9713b83d8c7e3d48411b.gz"
+ },
+ "https://www.sec.gov/Archives/edgar/data/320193/000032019326000026/aapl-20260926.htm": {
+  "file": "58614811a639dc08fd39.gz"
+ },
+ "https://www.sec.gov/Archives/edgar/data/320193/000114036126046128/xslF345X06/form4.xml": {
+  "file": "16d8736dabcaf2037ad4.gz"
+ },
+ "https://www.sec.gov/Archives/edgar/data/320193/000119312512021833/d287503dex992.htm": {
+  "file": "a78edd3215b5432d3461.gz"
+ },
+ "https://www.sec.gov/files/company_tickers_exchange.json": {
+  "file": "4d1dc4da6054452b9f8d.gz"
+ }
+}

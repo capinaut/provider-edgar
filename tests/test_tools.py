@@ -1,0 +1,252 @@
+"""Each tool against recorded SEC responses, validated against the protocol's output schemas."""
+
+from __future__ import annotations
+
+import pytest
+from conftest import AAPL, AAPL_10K, TSMC, assert_valid
+
+from capinaut_edgar.errors import ProviderError
+from capinaut_edgar.provider import describe_provider
+
+LICENCE_URL = "https://www.sec.gov/about/privacy-information#dissemination"
+
+
+def assert_source(source: dict, *, document: bool = True) -> None:
+    assert source["provider"] == "capinaut-edgar"
+    assert source["origin"] == {"kind": "as_filed"}
+    assert source["licence"]["redistribution"] == "allowed"
+    assert source["licence"]["url"] == LICENCE_URL
+    if document:
+        assert source["url"].startswith("https://www.sec.gov/Archives/edgar/data/")
+        assert source["document_id"]
+
+
+def error_of(call) -> dict:
+    with pytest.raises(ProviderError) as info:
+        call()
+    return info.value.to_protocol()["error"]
+
+
+def test_describe_provider():
+    data = assert_valid("describe_provider", describe_provider())
+    assert data["capabilities"] == []
+    assert data["authentication"] == {"type": "none", "docs_url": "https://github.com/capinaut/provider-edgar#readme"}
+    assert data["privacy"]["baseline_accepted"] is True
+    region = data["regions"][0]
+    assert region["id"] == "us" and region["entitled"] is True
+    assert {"XNYS", "XNAS", "XASE", "ARCX", "BATS", "OTCM"} <= set(region["exchanges"])
+
+
+def test_resolve_by_ticker_and_mic(provider):
+    data = assert_valid("resolve", provider.issuers.resolve(ticker="AAPL", mic="XNAS"))
+    match = data["matches"][0]
+    assert match["issuer"]["issuer_id"] == AAPL
+    assert match["issuer"]["identifiers"]["provider_ids"] == {"cik": AAPL}
+    assert match["listings"][0]["listing_id"] == "XNAS:AAPL"
+    assert match["score"] == 1.0
+    assert_source(match["source"], document=False)
+    assert provider.issuers.resolve(ticker="AAPL", mic="XNYS")["matches"] == []
+
+
+def test_resolve_by_name_and_cik(provider):
+    by_name = assert_valid("resolve", provider.issuers.resolve(query="apple"))
+    assert by_name["matches"][0]["issuer"]["issuer_id"] == AAPL  # exact name beats "Apple Hospitality"
+    assert len(by_name["matches"]) > 1
+    by_cik = provider.issuers.resolve(query="320193")
+    assert [m["issuer"]["issuer_id"] for m in by_cik["matches"]] == [AAPL]
+    tsm = provider.issuers.resolve(ticker="TSM", mic="XNYS")["matches"][0]
+    assert tsm["issuer"]["issuer_id"] == TSMC
+
+
+def test_resolve_needs_something(provider):
+    assert error_of(lambda: provider.issuers.resolve())["code"] == "invalid_argument"
+    assert provider.issuers.resolve(isin="US0378331005")["matches"] == []  # SEC publishes no ISINs
+
+
+def test_get_issuer(provider):
+    data = assert_valid("get_issuer", provider.issuers.get_issuer(AAPL))
+    issuer = data["issuer"]
+    assert issuer["name"] == "Apple Inc."
+    assert issuer["country"] == "US"
+    assert issuer["sector"].startswith("SIC 3571")
+    assert issuer["fiscal_year_end"].startswith("09-")
+    assert issuer["state_of_incorporation"] == "CA"
+    assert any(f["name"] == "APPLE COMPUTER INC" for f in issuer["former_names"])
+    assert [listing["listing_id"] for listing in issuer["listings"]] == ["XNAS:AAPL"]
+    assert data["source"]["url"] == "https://data.sec.gov/submissions/CIK0000320193.json"
+    assert_source(data["source"], document=False)
+
+
+def test_get_issuer_foreign_filer(provider):
+    issuer = assert_valid("get_issuer", provider.issuers.get_issuer(TSMC))["issuer"]
+    assert issuer["country"] == "TW"
+    assert {"XNYS:TSM", "OTCM:TSMWF"} <= {listing["listing_id"] for listing in issuer["listings"]}
+
+
+def test_get_issuer_not_found(provider):
+    assert error_of(lambda: provider.issuers.get_issuer("0000000001"))["code"] == "not_found"
+    assert error_of(lambda: provider.issuers.get_issuer("not-a-cik"))["code"] == "not_found"
+
+
+def test_list_filings_newest_first_with_paging(provider):
+    data = assert_valid("list_filings", provider.filings.list_filings(issuer_id=AAPL, limit=50))
+    dates = [f["filed_at"] for f in data["filings"]]
+    assert dates == sorted(dates, reverse=True)
+    assert data["next_cursor"] is None
+    for filing in data["filings"]:
+        assert filing["document_id"].startswith(f"{AAPL}/")
+        assert filing["source"]["document_id"] == filing["document_id"]
+        assert_source(filing["source"])
+
+    page1 = provider.filings.list_filings(issuer_id=AAPL, limit=2)
+    page2 = assert_valid(
+        "list_filings", provider.filings.list_filings(issuer_id=AAPL, limit=2, cursor=page1["next_cursor"])
+    )
+    assert [f["document_id"] for f in page1["filings"] + page2["filings"]] == [
+        f["document_id"] for f in data["filings"][:4]
+    ]
+    wrong = error_of(lambda: provider.filings.list_filings(issuer_id=AAPL, types=["10-K"], cursor=page1["next_cursor"]))
+    assert wrong["code"] == "invalid_argument"
+
+
+def test_list_filings_filters(provider):
+    ten_k = provider.filings.list_filings(issuer_id=AAPL, types=["10-K"])["filings"]
+    assert [f["type"] for f in ten_k] == ["10-K"]
+    assert ten_k[0]["document_id"] == AAPL_10K
+    assert ten_k[0]["title"].startswith("10-K Annual report for the period ended")
+    annual = provider.filings.list_filings(issuer_id=TSMC, types=["annual_report", "6-K"])["filings"]
+    assert {f["type"] for f in annual} <= {"20-F", "6-K"}
+    assert provider.filings.list_filings(issuer_id=AAPL, date_from="2030-01-01")["filings"] == []
+    assert provider.filings.list_filings(issuer_id=AAPL, language="de")["filings"] == []
+    assert error_of(lambda: provider.filings.list_filings(issuer_id=AAPL, date_from="soon"))["code"] == (
+        "invalid_argument"
+    )
+
+
+def test_read_document_pages_through_the_text(provider):
+    first = assert_valid("read_document", provider.documents.read_document(document_id=AAPL_10K, max_chars=1000))
+    assert first["text"].lstrip().startswith("UNITED STATES")
+    assert first["source"]["locator"] == {"char_start": 0, "char_end": 1000}
+    assert first["document"]["type"] == "10-K"
+    assert first["document"]["length"] > 100_000
+    second = provider.documents.read_document(document_id=AAPL_10K, max_chars=1000, cursor=first["next_cursor"])
+    assert second["source"]["locator"]["char_start"] == 1000
+    whole = provider.documents.read_document(document_id=AAPL_10K, locator={"char_start": 0, "char_end": 2000})
+    assert whole["text"] == first["text"] + second["text"]
+
+
+def test_read_document_by_section(provider):
+    doc = provider.documents.read_document(document_id=AAPL_10K, max_chars=200)
+    labels = [s["section"] for s in doc["document"]["sections"]]
+    assert {"Item 1", "Item 1A", "Item 7", "Item 8"} <= set(labels)
+
+    mdna = assert_valid(
+        "read_document", provider.documents.read_document(document_id=AAPL_10K, locator={"section": "Item 7"})
+    )
+    assert mdna["text"].startswith("Item 7.")
+    assert mdna["source"]["locator"]["section"] == "Item 7"
+    for spelling in ("item 7", "Part II, Item 7", "part_ii_item_7", "7"):
+        again = provider.documents.read_document(document_id=AAPL_10K, locator={"section": spelling}, max_chars=50)
+        assert again["source"]["locator"]["char_start"] == mdna["source"]["locator"]["char_start"]
+    risk = provider.documents.read_document(document_id=AAPL_10K, locator={"section": "Risk Factors"}, max_chars=50)
+    assert risk["source"]["locator"]["section"] == "Item 1A"
+    # A section longer than max_chars pages, staying inside the section.
+    span = next(s for s in doc["document"]["sections"] if s["section"] == "Item 7")
+    assert mdna["source"]["locator"]["char_end"] <= span["char_end"]
+    if mdna["next_cursor"]:
+        more = provider.documents.read_document(
+            document_id=AAPL_10K, locator={"section": "Item 7"}, cursor=mdna["next_cursor"]
+        )
+        assert more["source"]["locator"]["char_start"] == mdna["source"]["locator"]["char_end"]
+
+
+def test_read_document_errors(provider):
+    missing = error_of(lambda: provider.documents.read_document(document_id=AAPL_10K, locator={"section": "Item 99"}))
+    assert missing["code"] == "not_found" and "Item 7" in missing["message"]
+    outside = error_of(lambda: provider.documents.read_document(document_id=AAPL_10K, locator={"char_start": 10**9}))
+    assert outside["code"] == "invalid_argument"
+    paged = error_of(lambda: provider.documents.read_document(document_id=AAPL_10K, locator={"page": 3}))
+    assert paged["code"] == "invalid_argument"
+    assert error_of(lambda: provider.documents.read_document(document_id="nope"))["code"] == "not_found"
+
+
+def test_read_document_without_file_name_opens_the_primary_document(provider):
+    data = provider.documents.read_document(document_id="0000320193/0000320193-26-000026", max_chars=100)
+    assert data["document"]["document_id"] == AAPL_10K
+
+
+def test_search_passages_point_back_into_read_document(provider):
+    data = assert_valid(
+        "search_documents", provider.documents.search_documents(query="services revenue", issuer_id=AAPL, limit=3)
+    )
+    assert data["passages"]
+    for passage in data["passages"]:
+        assert "services" in passage["text"].lower()
+        source = passage["source"]
+        assert_source(source)
+        locator = source["locator"]
+        spot = provider.documents.read_document(document_id=passage["document_id"], locator=locator)
+        assert spot["text"] == passage["text"]
+
+
+def test_search_paging_and_bounds(provider):
+    page1 = provider.documents.search_documents(query="services revenue", issuer_id=AAPL, limit=1)
+    assert len(page1["passages"]) == 1 and page1["next_cursor"]
+    page2 = provider.documents.search_documents(
+        query="services revenue", issuer_id=AAPL, limit=1, cursor=page1["next_cursor"]
+    )
+    assert page2["passages"][0]["source"]["locator"] != page1["passages"][0]["source"]["locator"]
+    in_doc = provider.documents.search_documents(query="Risk Factors", document_ids=[AAPL_10K], limit=2)
+    assert all(p["document_id"] == AAPL_10K for p in in_doc["passages"])
+    assert provider.documents.search_documents(query="revenue", language="fr")["passages"] == []
+
+
+def test_list_concepts(provider):
+    data = assert_valid("list_concepts", provider.facts.list_concepts(issuer_id=AAPL))
+    concepts = {c["concept"]: c for c in data["concepts"]}
+    revenue = concepts["us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"]
+    assert revenue["unit"] == "USD"
+    assert "FY2026" in revenue["periods"]
+    assert "dei:EntityCommonStockSharesOutstanding" in concepts
+    only = provider.facts.list_concepts(issuer_id=AAPL, query="earningspershare")
+    assert [c["concept"] for c in only["concepts"]] == ["us-gaap:EarningsPerShareDiluted"]
+    paged = provider.facts.list_concepts(issuer_id=AAPL, limit=2)
+    assert len(paged["concepts"]) == 2 and paged["next_cursor"]
+
+
+def test_get_facts_as_reported(provider):
+    data = assert_valid(
+        "get_facts",
+        provider.facts.get_facts(
+            issuer_id=AAPL, concepts=["us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"]
+        ),
+    )
+    facts = data["facts"]
+    fy = next(f for f in facts if f["period"]["label"] == "FY2026")
+    assert fy["value"]["unit"] == "currency" and fy["value"]["currency"] == "USD" and fy["value"]["scale"] == 0
+    assert fy["consolidated"] is True
+    source = fy["source"]
+    assert_source(source)
+    assert source["document_id"] == AAPL_10K  # the filing that first reported it
+    assert source["locator"]["row"] == "us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax"
+    assert source["period"] == fy["period"]
+    # Each (period, value) once: comparatives repeated in later filings are folded away.
+    keys = [(f["period"]["start"], f["period"]["end"], f["value"]["value"]) for f in facts]
+    assert len(keys) == len(set(keys))
+    ends = [f["period"]["end"] for f in facts]
+    assert ends == sorted(ends, reverse=True)
+
+
+def test_get_facts_bare_names_ifrs_and_filters(provider):
+    eps = provider.facts.get_facts(issuer_id=AAPL, concepts=["EarningsPerShareDiluted"], limit=1)["facts"][0]
+    assert eps["concept"] == "us-gaap:EarningsPerShareDiluted"
+    assert eps["value"]["unit"] == "per_share"
+    tsm = assert_valid("get_facts", provider.facts.get_facts(issuer_id=TSMC, concepts=["ifrs-full:Revenue"]))
+    assert {f["value"].get("currency") for f in tsm["facts"]} >= {"TWD"}
+    recent = provider.facts.get_facts(issuer_id=AAPL, concepts=["Assets"], period_from="2026-01-01")["facts"]
+    assert recent and all(f["period"]["end"] >= "2026-01-01" for f in recent)
+    assert all(f["period"].get("instant") for f in recent)
+    assert provider.facts.get_facts(issuer_id=AAPL, concepts=["Assets"], consolidated=False)["facts"] == []
+    assert error_of(lambda: provider.facts.get_facts(issuer_id=AAPL, concepts=["us-gaap:NoSuchThing"]))["code"] == (
+        "not_found"
+    )
