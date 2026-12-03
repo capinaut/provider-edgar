@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - run: uv sync --locked
+      # Offline: every SEC response comes from tests/fixtures/sec.
+      - run: uv run pytest -q
+
+  conformance:
+    # The protocol's conformance suite against a local server answering from the
+    # recorded SEC responses (replay mode: no request leaves the runner).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: capinaut/protocol
+          ref: main
+          path: protocol
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - run: uv sync --locked
+      - name: Vendored tool definitions match the protocol's
+        run: cmp src/capinaut_edgar/protocol_tools.json protocol/bundled/tools.json
+      - run: npm ci
+        working-directory: protocol/conformance
+      - name: Start capinaut-edgar (replay mode)
+        env:
+          CAPINAUT_EDGAR_REPLAY: tests/fixtures/sec
+          CAPINAUT_EDGAR_CACHE_DIR: ${{ runner.temp }}/capinaut-edgar-cache
+        run: |
+          uv run capinaut-edgar serve --http --port 8765 > "$RUNNER_TEMP/server.log" 2>&1 &
+          for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8765/healthz && exit 0; sleep 1; done
+          cat "$RUNNER_TEMP/server.log"; exit 1
+      - name: Conformance suite
+        run: node src/cli.ts "$GITHUB_WORKSPACE/conformance/replay.json"
+        working-directory: protocol/conformance
+      - name: Server log
+        if: always()
+        run: cat "$RUNNER_TEMP/server.log"

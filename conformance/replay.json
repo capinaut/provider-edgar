@@ -1,0 +1,4 @@
+{
+  "url": "http://127.0.0.1:8765/mcp",
+  "fixtures": { "resolve": { "ticker": "AAPL", "mic": "XNAS" }, "search_query": "services revenue" }
+}
