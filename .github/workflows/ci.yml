@@ -57,7 +57,10 @@ jobs:
           CAPINAUT_EDGAR_REPLAY: tests/fixtures/sec
           CAPINAUT_EDGAR_CACHE_DIR: ${{ runner.temp }}/capinaut-edgar-cache
         run: |
-          uv run capinaut-edgar serve --http --port 8765 > "$RUNNER_TEMP/server.log" 2>&1 &
+          # Run from the venv, not `uv run`: a background `uv run` holds uv's cache
+          # lock, and setup-uv's post-job cache prune then times out.
+          .venv/bin/capinaut-edgar serve --http --port 8765 > "$RUNNER_TEMP/server.log" 2>&1 &
+          echo $! > "$RUNNER_TEMP/server.pid"
           for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8765/healthz && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/server.log"; exit 1
       - name: Conformance suite
@@ -66,3 +69,6 @@ jobs:
       - name: Server log
         if: always()
         run: cat "$RUNNER_TEMP/server.log"
+      - name: Stop server
+        if: always()
+        run: kill "$(cat "$RUNNER_TEMP/server.pid")" 2>/dev/null || true
