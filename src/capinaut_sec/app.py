@@ -81,13 +81,21 @@ def build_server(provider: SecProvider) -> Server:
     )
 
 
+# SEC blocks a client that exceeds its rate for about 10 minutes, and retrying early extends the block.
+SEC_BLOCK_SECONDS = 600
+
+
+def _retry_after(value: float | int | None) -> int:
+    return SEC_BLOCK_SECONDS if value is None else max(0, int(value))
+
+
 def as_provider_error(exc: BaseException) -> ProviderError:
     if isinstance(exc, ProviderError):
         return exc
     if isinstance(exc, SecNotFound):
         return ProviderError("not_found", "sec.gov has no such resource.")
     if isinstance(exc, SecRateLimited):
-        return ProviderError("rate_limited", str(exc), retry_after_seconds=int(exc.retry_after or 10))
+        return ProviderError("rate_limited", str(exc), retry_after_seconds=_retry_after(exc.retry_after))
     if isinstance(exc, SecUnavailable):
         return ProviderError("internal", str(exc))
     return ProviderError("internal", "The provider failed to answer; try again later.")

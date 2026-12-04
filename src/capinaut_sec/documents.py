@@ -25,13 +25,16 @@ from .identifiers import DocumentRef, document_id, normalize_accession, parse_do
 from .identifiers import issuer_id as make_issuer_id
 from .paging import DEFAULT_READ_CHARS, MAX_READ_CHARS, decode_cursor, encode_cursor, fingerprint, page_size
 from .provenance import document_source
-from .sec import SecClient, SecNotFound, archive_url, cik10
+from .sec import SecClient, SecNotFound, SecRateLimited, SecUnavailable, archive_url, cik10
 
 logger = logging.getLogger("capinaut_sec")
 
 SECTION_FORMS = {"10-K", "10-K405", "10-KT", "10-Q", "8-K", "20-F"}
 TEXT_EXTENSIONS = (".htm", ".html", ".xml", ".txt", ".xhtml")
 MAX_DOCS_PER_SEARCH = 3
+EFTS_MAX_RESULTS = 10_000  # EDGAR full-text search serves at most this many hits per query
+# Locator keys read_document can follow; facts cite XBRL "table"/"row"/"column" cells, which are data, not text.
+READABLE_LOCATOR_KEYS = {"char_start", "char_end", "section"}
 MAX_PASSAGES_PER_DOC = 3
 PASSAGE_CHARS = 700
 EFTS_PAGE = 100
@@ -75,10 +78,15 @@ class LoadedDocument:
             return None
         for section in self.sections:
             candidates = {_section_key(section.label), _section_key(section.key), _section_key(section.title)}
-            if section.label.startswith("Part "):
-                candidates.add(_section_key(section.label.split(", ", 1)[1]))
+            _, comma, item = section.label.partition(", ")
+            if section.label.startswith("Part ") and comma:
+                candidates.add(_section_key(item))
             if key in candidates:
                 return section
+        # An item or part reference ("Item 7", "Part II") must match exactly: a substring
+        # match would turn "Item 7" into Item 7A, or "Item 1" into Item 10.
+        if re.fullmatch(r"(item|part)[0-9a-z]+", key):
+            return None
         # "Risk Factors", "MD&A"-style names: match the heading text.
         for section in self.sections:
             if key in _section_key(section.title):
@@ -300,8 +308,9 @@ class Documents:
             if hit is not None:
                 self._cache.move_to_end(key)
                 return hit
+        lookup_failed = False
         if row is None:
-            row = self._row(ref)
+            row, lookup_failed = self._row(ref)
         filename = ref.filename or ""
         if not filename.lower().endswith(TEXT_EXTENSIONS):
             raise not_found(f"{filename} is not a text document (only HTML and text documents can be read).")
@@ -333,17 +342,22 @@ class Documents:
             filed_at=row.filing_date if row else None,
             sections=sections,
         )
-        with self._lock:
-            self._cache[key] = loaded
-            while len(self._cache) > DOC_CACHE_ENTRIES:
-                self._cache.popitem(last=False)
+        if not lookup_failed:  # a document loaded without its filing has no form or sections; don't keep it
+            with self._lock:
+                self._cache[key] = loaded
+                while len(self._cache) > DOC_CACHE_ENTRIES:
+                    self._cache.popitem(last=False)
         return loaded
 
-    def _row(self, ref: DocumentRef) -> FilingRow | None:
+    def _row(self, ref: DocumentRef) -> tuple[FilingRow | None, bool]:
+        """The filing a document belongs to, and whether looking it up failed for a temporary reason."""
         try:
-            return self.filings.find(ref.cik, ref.accession)
+            return self.filings.find(ref.cik, ref.accession), False
+        except (SecRateLimited, SecUnavailable):
+            logger.info("filing lookup for %s failed; reading the document without it", ref.document_id)
+            return None, True
         except Exception:  # an unknown CIK: the archive fetch decides whether the document exists
-            return None
+            return None, False
 
     def _metadata(self, doc: LoadedDocument) -> dict[str, Any]:
         ref = doc.ref
@@ -389,15 +403,23 @@ class Documents:
         cursor: str | None = None,
         max_chars: int | None = None,
     ) -> dict[str, Any]:
-        doc = self.load(parse_document_id(document_id))
-        max_chars = min(max_chars or DEFAULT_READ_CHARS, MAX_READ_CHARS)
-        length = len(doc.text)
         locator = locator or {}
+        if locator.get("page") is not None:
+            raise invalid_argument("EDGAR documents have no page numbers; use char_start/char_end or section.")
+        unreadable = sorted(set(locator) - READABLE_LOCATOR_KEYS)
+        if unreadable:
+            raise invalid_argument(
+                f"read_document can't follow a locator with {', '.join(unreadable)}: "
+                "XBRL table cells are data, not text. Use char_start/char_end or section, or no locator."
+            )
+        max_chars = min(page_size(max_chars, default=DEFAULT_READ_CHARS, maximum=MAX_READ_CHARS), MAX_READ_CHARS)
+        doc = self.load(parse_document_id(document_id))
+        length = len(doc.text)
         section: SectionSpan | None = None
         if "char_start" in locator or "char_end" in locator:
             start = int(locator.get("char_start", 0))
             end = int(locator.get("char_end", length))
-            if start >= length or end <= start:
+            if start < 0 or start >= length or end <= start:
                 raise invalid_argument(
                     f"char_start/char_end ({start}, {end}) are outside the document, which has {length} characters."
                 )
@@ -408,14 +430,20 @@ class Documents:
                 available = ", ".join(s.label for s in doc.sections) or "none detected in this document"
                 raise not_found(f"No section {locator['section']!r} in {doc.document_id}. Sections: {available}.")
             start, end = section.start, section.end
-        elif locator.get("page"):
-            raise invalid_argument("EDGAR documents have no page numbers; use char_start/char_end or section.")
         else:
             start, end = 0, length
 
-        query_fp = fingerprint(doc=doc.document_id, start=start, end=end, max_chars=max_chars)
+        # max_chars is a page size, not part of the query: a cursor works with any page size.
+        query_fp = fingerprint(doc=doc.document_id, start=start, end=end)
         offset = decode_cursor(cursor, query_fp)["o"]
         a = start + offset
+        if length == 0 and offset == 0:  # e.g. an exhibit that is only an image
+            return {
+                "document": self._metadata(doc),
+                "text": "",
+                "source": self._source(doc, 0, 0, section),
+                "next_cursor": None,
+            }
         if a >= end:
             raise invalid_argument("cursor is past the end of the requested text.")
         b = min(end, a + max_chars)
@@ -441,7 +469,7 @@ class Documents:
         limit: int | None = None,
     ) -> dict[str, Any]:
         query = query.strip()
-        if not query:
+        if not query or (document_ids is None and not efts_query(query)):
             raise invalid_argument("query is empty.")
         limit = page_size(limit, default=5, maximum=20)
         start, end = _parse_day(date_from, "from"), _parse_day(date_to, "to")
@@ -450,10 +478,13 @@ class Documents:
         cik = require_issuer(issuer_id) if issuer_id else None
         query_fp = fingerprint(q=query, cik=cik, docs=document_ids, start=start, end=end, language=language)
         state = decode_cursor(cursor, query_fp)
+        state.setdefault("p", 0)
+        if type(state["p"]) is not int or state["p"] < 0 or (document_ids is None and state["o"] >= EFTS_MAX_RESULTS):
+            raise invalid_argument("cursor is not one this provider issued.")
         if language and not re.match(r"^en\b", language, re.IGNORECASE):
             return {"passages": [], "next_cursor": None}
 
-        if document_ids:
+        if document_ids is not None:
             candidates = [(parse_document_id(d), None, None) for d in document_ids]
             total = len(candidates)
 
@@ -475,11 +506,12 @@ class Documents:
                     return None
                 page = efts_page((i // EFTS_PAGE) * EFTS_PAGE)
                 hits = (page.get("hits") or {}).get("hits") or []
-                hit = hits[i % EFTS_PAGE] if i % EFTS_PAGE < len(hits) else None
-                return self._hit_ref(hit, cik) if hit else (None, None, None)
+                if i % EFTS_PAGE >= len(hits):
+                    return None  # the search ran out of hits early: stop rather than page on
+                return self._hit_ref(hits[i % EFTS_PAGE], cik)
 
         passages: list[dict[str, Any]] = []
-        index, skip = state["o"], int(state.get("p") or 0)
+        index, skip = state["o"], state["p"]
         fetched = 0
         next_state: dict[str, int] | None = None
         while index < total:
@@ -496,8 +528,10 @@ class Documents:
             fetched += 1
             try:
                 doc = self.load(ref, hint)
+            except (SecRateLimited, SecUnavailable):
+                raise  # stop calling sec.gov; the client gets rate_limited or internal
             except Exception as exc:  # unreadable or vanished document: move on
-                if document_ids:
+                if document_ids is not None:
                     raise
                 logger.info("skipping search hit %s: %s", ref.document_id, exc)
                 index, skip = index + 1, 0
@@ -530,7 +564,7 @@ class Documents:
         if start or end:
             params["dateRange"] = "custom"
             params["startdt"] = (start or date(2001, 1, 1)).isoformat()
-            params["enddt"] = (end or date.today()).isoformat()
+            params["enddt"] = (end or max(start or date.today(), date.today())).isoformat()
         if page_from:
             params["from"] = str(page_from)
         return self.sec.full_text_search(params)

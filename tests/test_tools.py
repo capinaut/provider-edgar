@@ -250,3 +250,92 @@ def test_get_facts_bare_names_ifrs_and_filters(provider):
     assert error_of(lambda: provider.facts.get_facts(issuer_id=AAPL, concepts=["us-gaap:NoSuchThing"]))["code"] == (
         "not_found"
     )
+
+
+def test_read_document_refuses_what_it_cannot_follow(provider):
+    negative = error_of(
+        lambda: provider.documents.read_document(document_id=AAPL_10K, locator={"char_start": -1, "char_end": 10})
+    )
+    assert negative["code"] == "invalid_argument"
+    cell = error_of(lambda: provider.documents.read_document(document_id=AAPL_10K, locator={"table": "x", "row": "y"}))
+    assert cell["code"] == "invalid_argument" and "table" in cell["message"]
+
+
+def test_read_document_cursor_works_with_another_page_size(provider):
+    first = provider.documents.read_document(document_id=AAPL_10K, max_chars=1000)
+    more = provider.documents.read_document(document_id=AAPL_10K, cursor=first["next_cursor"], max_chars=500)
+    assert more["source"]["locator"]["char_start"] == 1000
+
+
+def test_section_lookup_is_exact_for_items_and_survives_part_labels(provider):
+    from capinaut_sec.documents import LoadedDocument, SectionSpan
+    from capinaut_sec.identifiers import parse_document_id
+
+    doc = LoadedDocument(
+        ref=parse_document_id(AAPL_10K),
+        text="x" * 300,
+        title="t",
+        form="10-K",
+        filed_at=None,
+        sections=[
+            SectionSpan("Part IV Signatures", "part_iv_signatures", "Signatures", 0, 100),
+            SectionSpan("Item 7A", "item_7a", "Item 7A. Market Risk", 100, 200),
+            SectionSpan("Item 10", "item_10", "Item 10. Directors", 200, 300),
+        ],
+    )
+    assert doc.find_section("Item 7") is None
+    assert doc.find_section("Item 1") is None
+    assert doc.find_section("Item 7A").label == "Item 7A"
+    assert doc.find_section("Market Risk").label == "Item 7A"
+
+
+def test_search_with_no_documents_searches_nothing(provider):
+    assert provider.documents.search_documents(query="revenue", document_ids=[]) == {
+        "passages": [],
+        "next_cursor": None,
+    }
+
+
+def _hits(total, files):
+    return {
+        "hits": {
+            "total": {"value": total},
+            "hits": [
+                {"_id": f"0000320193-26-000026:{f}", "_source": {"ciks": ["0000320193"], "form": "10-K"}} for f in files
+            ],
+        }
+    }
+
+
+def test_search_stops_when_the_full_text_search_runs_out_of_hits(provider, monkeypatch):
+    calls = []
+    monkeypatch.setattr(provider.documents, "_efts", lambda *a: calls.append(a) or _hits(5000, ["a.jpg", "b.jpg"]))
+    assert provider.documents.search_documents(query="revenue")["passages"] == []
+    assert len(calls) == 1
+
+
+def test_search_stops_calling_sec_when_rate_limited(provider, monkeypatch):
+    from capinaut_sec.sec import SecRateLimited
+
+    loads = []
+
+    def rate_limited(*a):
+        loads.append(a)
+        raise SecRateLimited("slow down")
+
+    monkeypatch.setattr(provider.documents, "_efts", lambda *a: _hits(3, ["a.htm", "b.htm", "c.htm"]))
+    monkeypatch.setattr(provider.documents, "load", rate_limited)
+    with pytest.raises(SecRateLimited):
+        provider.documents.search_documents(query="revenue")
+    assert len(loads) == 1
+
+
+def test_forged_search_cursors_are_invalid_arguments(provider):
+    from capinaut_sec.paging import encode_cursor, fingerprint
+
+    fp = fingerprint(q="services revenue", cik=320193, docs=None, start=None, end=None, language=None)
+    for cursor in (encode_cursor(0, fp, p="x"), encode_cursor(0, fp, p=-2), encode_cursor(50_000, fp)):
+        err = error_of(
+            lambda c=cursor: provider.documents.search_documents(query="services revenue", issuer_id=AAPL, cursor=c)
+        )
+        assert err["code"] == "invalid_argument"

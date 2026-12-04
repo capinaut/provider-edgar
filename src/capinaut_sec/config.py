@@ -55,6 +55,11 @@ def validate_identity(raw: str | None) -> str:
     identity = " ".join((raw or "").split())
     if not identity:
         raise ConfigError(IDENTITY_HELP)
+    if not identity.isascii():
+        raise ConfigError(
+            f"{IDENTITY_ENV} must be plain ASCII: SEC receives it as an HTTP header, which can't carry other "
+            "characters. Write accented letters without accents.\n\n" + IDENTITY_HELP
+        )
     if not _EMAIL.search(identity) or len(identity.split()) < 2:
         raise ConfigError(
             f'{IDENTITY_ENV}="{identity}" does not look like "Name email@example.com".\n\n' + IDENTITY_HELP
@@ -74,8 +79,10 @@ def default_cache_dir() -> Path:
 
 def load_settings(env: dict[str, str] | None = None) -> Settings:
     env = dict(os.environ if env is None else env)
-    replay = env.get(REPLAY_ENV)
+    replay = (env.get(REPLAY_ENV) or "").strip()
     replay_dir = Path(replay) if replay else None
+    if replay_dir is not None and not (replay_dir / "manifest.json").is_file():
+        raise ConfigError(f"{REPLAY_ENV}={replay} has no manifest.json of recorded responses.")
     # Replaying recorded responses makes no request to sec.gov, so it needs no identity.
     identity = (
         validate_identity(env.get(IDENTITY_ENV))

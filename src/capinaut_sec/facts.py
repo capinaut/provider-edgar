@@ -33,7 +33,17 @@ from .sec import SecClient, SecNotFound
 
 TAXONOMY_ORDER = {"us-gaap": 0, "ifrs-full": 1, "dei": 2, "srt": 3}
 MAX_PERIOD_LABELS = 40
-_CURRENCY = re.compile(r"^[A-Z]{3}$")
+# ISO 4217 codes: XBRL also uses three-letter units that are not currencies (BOE, MCF, MWH, BBL, SQF).
+_CURRENCIES = frozenset(
+    """
+AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF
+CLF CLP CNY COP CRC CUC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB EUR FJD FKP GBP GEL GHS GIP GMD GNF GTQ GYD HKD HNL HRK
+HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KPW KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD
+MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR
+SBD SCR SDG SEK SGD SHP SLE SLL SOS SRD SSP STN SVC SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VED
+VES VND VUV WST XAF XCD XCG XOF XPF YER ZAR ZMW ZWG ZWL
+""".split()
+)
 
 
 # -- periods ---------------------------------------------------------------------------
@@ -102,10 +112,11 @@ def make_value(raw: Any, unit: str) -> dict[str, Any] | None:
         return None
     value: dict[str, Any] = {"value": number, "scale": 0}
     upper = unit.upper()
-    if _CURRENCY.match(unit):
+    numerator, slash, denominator = unit.partition("/")
+    if unit in _CURRENCIES:
         value.update(unit="currency", currency=unit)
-    elif "/" in unit and _CURRENCY.match(unit.split("/")[0]) and unit.split("/")[1].lower() == "shares":
-        value.update(unit="per_share", currency=unit.split("/")[0])
+    elif slash and numerator in _CURRENCIES and denominator.lower() == "shares":
+        value.update(unit="per_share", currency=numerator)
     elif upper == "SHARES":
         value["unit"] = "shares"
     elif upper == "PURE":

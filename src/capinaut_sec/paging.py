@@ -10,6 +10,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
+import re
 from typing import Any
 
 from .errors import invalid_argument
@@ -40,14 +41,16 @@ def encode_cursor(offset: int, query_fingerprint: str, **extra: Any) -> str:
 
 def decode_cursor(cursor: str | None, query_fingerprint: str) -> dict[str, Any]:
     """Return the cursor's state ({"o": 0} without a cursor)."""
-    if not cursor:
+    if cursor is None:
         return {"o": 0}
+    if not re.fullmatch(r"[A-Za-z0-9_-]+", cursor):
+        raise invalid_argument("cursor is not one this provider issued.")
     try:
         padded = cursor + "=" * (-len(cursor) % 4)
         state = json.loads(base64.urlsafe_b64decode(padded.encode()).decode())
     except (ValueError, UnicodeDecodeError):
         raise invalid_argument("cursor is not one this provider issued.") from None
-    if not isinstance(state, dict) or not isinstance(state.get("o"), int) or state["o"] < 0:
+    if not isinstance(state, dict) or type(state.get("o")) is not int or state["o"] < 0:
         raise invalid_argument("cursor is not one this provider issued.")
     if state.get("f") != query_fingerprint:
         raise invalid_argument("cursor belongs to a different query; repeat the call with the same arguments.")

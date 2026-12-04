@@ -177,4 +177,35 @@ def test_identity_is_required():
 
 
 def test_replay_needs_no_identity(tmp_path):
+    (tmp_path / "manifest.json").write_text("{}")
     assert load_settings({"CAPINAUT_SEC_REPLAY": str(tmp_path)}).replay_dir == tmp_path
+    with pytest.raises(ConfigError, match="no manifest.json"):
+        load_settings({"CAPINAUT_SEC_REPLAY": str(tmp_path / "typo")})
+
+
+def test_identity_must_be_ascii():
+    with pytest.raises(ConfigError, match="plain ASCII"):
+        validate_identity("José Núñez jose@example.com")
+
+
+def test_three_letter_units_that_are_not_currencies():
+    assert make_value(5, "BOE")["unit"] == "other"
+    assert make_value(5, "USD")["unit"] == "currency"
+    assert make_value(5, "USD/shares")["unit"] == "per_share"
+    assert make_value(5, "USD/shares/x")["unit"] == "other"
+
+
+def test_tampered_cursors_are_refused():
+    fp = fingerprint(q="x")
+    good = encode_cursor(3, fp)
+    for bad in (good + "!!!", "@@@" + good, encode_cursor(True, fp)):
+        with pytest.raises(ProviderError):
+            decode_cursor(bad, fp)
+
+
+def test_rate_limit_without_retry_after_waits_out_the_sec_block():
+    from capinaut_sec.app import as_provider_error
+    from capinaut_sec.sec import SecRateLimited
+
+    assert as_provider_error(SecRateLimited("x")).extra["retry_after_seconds"] == 600
+    assert as_provider_error(SecRateLimited("x", -5)).extra["retry_after_seconds"] == 0
