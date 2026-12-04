@@ -2,7 +2,7 @@
 
 - One shared rate limiter for everything: requests go through EdgarTools' HTTP client
   (``edgar.httprequests``), which throttles all of them, ours and EdgarTools' own,
-  under one per-second budget (``CAPINAUT_EDGAR_MAX_RPS``, default 8, never above
+  under one per-second budget (``CAPINAUT_SEC_MAX_RPS``, default 8, never above
   SEC's 10), sends the user's declared identity as User-Agent, retries transient
   failures, and keeps an on-disk HTTP cache (immutable archive files forever,
   submissions and XBRL APIs briefly).
@@ -63,7 +63,7 @@ class Fetcher(Protocol):
     def get(self, url: str) -> bytes: ...
 
 
-class EdgarFetcher:
+class SecFetcher:
     """Live requests through EdgarTools' throttled, identity-carrying, caching client."""
 
     def get(self, url: str) -> bytes:
@@ -81,7 +81,7 @@ class EdgarFetcher:
             raise SecRateLimited("sec.gov is rate limiting this client.")
         if response.status_code == 403:
             raise SecUnavailable(
-                "sec.gov refused the request (403). Check that CAPINAUT_EDGAR_IDENTITY names you and a real email."
+                "sec.gov refused the request (403). Check that CAPINAUT_SEC_IDENTITY names you and a real email."
             )
         if response.status_code >= 400:
             raise SecUnavailable(f"sec.gov answered HTTP {response.status_code}.")

@@ -24,7 +24,7 @@ def describe_provider() -> dict[str, Any]:
         "provider": {
             "id": PROVIDER_ID,
             "name": PROVIDER_NAME,
-            "url": "https://github.com/capinaut/provider-edgar",
+            "url": "https://github.com/capinaut/provider-sec",
             "contact": "hello@capinaut.com",
             "version": __version__,
         },
@@ -37,7 +37,7 @@ def describe_provider() -> dict[str, Any]:
             }
         ],
         "capabilities": [],
-        "authentication": {"type": "none", "docs_url": "https://github.com/capinaut/provider-edgar#readme"},
+        "authentication": {"type": "none", "docs_url": "https://github.com/capinaut/provider-sec#readme"},
         "licence": {
             "summary": "Filings, filing text and XBRL facts from SEC EDGAR: public information that may be copied "
             "and redistributed; cite the SEC as the source. This software is Apache-2.0.",
@@ -49,13 +49,13 @@ def describe_provider() -> dict[str, Any]:
             "User-Agent, as SEC requires); nothing is sent anywhere else. Nothing is logged beyond this process's "
             "local stderr. Responses from sec.gov are cached in memory and in your local cache directory.",
             "retention_days": 0,
-            "url": "https://github.com/capinaut/provider-edgar/blob/main/SECURITY.md",
+            "url": "https://github.com/capinaut/provider-sec/blob/main/SECURITY.md",
         },
         "limits": {"max_page_size": MAX_PAGE_SIZE, "max_read_chars": MAX_READ_CHARS},
     }
 
 
-class EdgarProvider:
+class SecProvider:
     """The eight core tools over one SecClient."""
 
     def __init__(self, sec: SecClient) -> None:

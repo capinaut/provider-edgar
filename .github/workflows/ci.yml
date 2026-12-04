@@ -49,17 +49,17 @@ jobs:
           node-version: "24"
       - run: uv sync --locked
       - name: Vendored tool definitions match the protocol's
-        run: cmp src/capinaut_edgar/protocol_tools.json protocol/bundled/tools.json
+        run: cmp src/capinaut_sec/protocol_tools.json protocol/bundled/tools.json
       - run: npm ci
         working-directory: protocol/conformance
-      - name: Start capinaut-edgar (replay mode)
+      - name: Start capinaut-sec (replay mode)
         env:
-          CAPINAUT_EDGAR_REPLAY: tests/fixtures/sec
-          CAPINAUT_EDGAR_CACHE_DIR: ${{ runner.temp }}/capinaut-edgar-cache
+          CAPINAUT_SEC_REPLAY: tests/fixtures/sec
+          CAPINAUT_SEC_CACHE_DIR: ${{ runner.temp }}/capinaut-sec-cache
         run: |
           # Run from the venv, not `uv run`: a background `uv run` holds uv's cache
           # lock, and setup-uv's post-job cache prune then times out.
-          .venv/bin/capinaut-edgar serve --http --port 8765 > "$RUNNER_TEMP/server.log" 2>&1 &
+          .venv/bin/capinaut-sec serve --http --port 8765 > "$RUNNER_TEMP/server.log" 2>&1 &
           echo $! > "$RUNNER_TEMP/server.pid"
           for _ in $(seq 1 60); do curl -fsS http://127.0.0.1:8765/healthz && exit 0; sleep 1; done
           cat "$RUNNER_TEMP/server.log"; exit 1

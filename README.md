@@ -1,10 +1,12 @@
-# Capinaut EDGAR
+# Capinaut SEC
 
 The free reference Data Provider for US SEC EDGAR data. It is an MCP server implementing the [Capinaut Data Provider Protocol](https://github.com/capinaut/protocol) 0.1.0. It serves filings, filing text and XBRL financial facts, and every result carries a `source` block that traces it to the filing on sec.gov.
 
 - **Free, with no account.** It uses only SEC's public endpoints. You don't need an API key, and no hosted third party is involved.
 - **Runs on your machine.** Queries go to sec.gov and nowhere else.
 - **Built on [EdgarTools](https://github.com/dgunning/edgartools)** (MIT), which handles HTML rendering, 10-K/10-Q/8-K item detection and the throttled HTTP client.
+
+Capinaut SEC is an independent open-source project. It is not affiliated with, endorsed by or licensed by the U.S. Securities and Exchange Commission. EDGAR® is a registered trademark of the SEC; this project uses the name only to describe where its data comes from.
 
 Status: 0.1.0, the first implementation. Apache-2.0.
 
@@ -13,14 +15,14 @@ Status: 0.1.0, the first implementation. Apache-2.0.
 Requires Python 3.11 or later and [uv](https://docs.astral.sh/uv/).
 
 ```sh
-export CAPINAUT_EDGAR_IDENTITY="Jane Analyst jane@example.com"   # your name and email (see below)
+export CAPINAUT_SEC_IDENTITY="Jane Analyst jane@example.com"   # your name and email (see below)
 
 # Once it is published on PyPI:
-uvx capinaut-edgar serve --http            # http://127.0.0.1:8765/mcp
-uvx capinaut-edgar serve --stdio
+uvx capinaut-sec serve --http            # http://127.0.0.1:8765/mcp
+uvx capinaut-sec serve --stdio
 
 # Until then, run it from git:
-uvx --from git+https://github.com/capinaut/provider-edgar capinaut-edgar serve --http
+uvx --from git+https://github.com/capinaut/provider-sec capinaut-sec serve --http
 ```
 
 `serve --http` takes `--host` (default `127.0.0.1`) and `--port` (default `8765`). The endpoint is `POST /mcp`, using stateless Streamable HTTP with JSON responses, as the protocol requires. `GET /healthz` answers `ok`. `serve --stdio` serves the same tools over stdin/stdout.
@@ -30,17 +32,17 @@ uvx --from git+https://github.com/capinaut/provider-edgar capinaut-edgar serve -
 The SEC [requires every automated client to identify itself](https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data) with a name and contact email in the `User-Agent` header, and blocks clients that don't. The identity you give is the one sent, so set it to **your own** name and email:
 
 ```sh
-export CAPINAUT_EDGAR_IDENTITY="Jane Analyst jane@example.com"
+export CAPINAUT_SEC_IDENTITY="Jane Analyst jane@example.com"
 ```
 
 The server refuses to start without it. The identity goes only to sec.gov, as the User-Agent of each request.
 
 | Variable | Default | Meaning |
 |---|---|---|
-| `CAPINAUT_EDGAR_IDENTITY` | none (required) | `Name email@example.com`, sent to sec.gov as User-Agent |
-| `CAPINAUT_EDGAR_MAX_RPS` | `8` | Requests per second to sec.gov, 1–10 (SEC's fair-access limit is 10) |
-| `CAPINAUT_EDGAR_CACHE_DIR` | user cache dir (`~/.cache/capinaut-edgar` on Linux, `~/Library/Caches/capinaut-edgar` on macOS, `%LOCALAPPDATA%\capinaut-edgar` on Windows) | On-disk HTTP cache |
-| `CAPINAUT_EDGAR_REPLAY` | unset | Testing only: answer from recorded responses in this directory and never contact sec.gov |
+| `CAPINAUT_SEC_IDENTITY` | none (required) | `Name email@example.com`, sent to sec.gov as User-Agent |
+| `CAPINAUT_SEC_MAX_RPS` | `8` | Requests per second to sec.gov, 1–10 (SEC's fair-access limit is 10) |
+| `CAPINAUT_SEC_CACHE_DIR` | user cache dir (`~/.cache/capinaut-sec` on Linux, `~/Library/Caches/capinaut-sec` on macOS, `%LOCALAPPDATA%\capinaut-sec` on Windows) | On-disk HTTP cache |
+| `CAPINAUT_SEC_REPLAY` | unset | Testing only: answer from recorded responses in this directory and never contact sec.gov |
 
 ## Connect it
 
@@ -48,11 +50,11 @@ The server refuses to start without it. The identity goes only to sec.gov, as th
 
 ```sh
 # stdio: Claude Code starts the server
-claude mcp add capinaut-edgar --env CAPINAUT_EDGAR_IDENTITY="Jane Analyst jane@example.com" \
-  -- uvx capinaut-edgar serve --stdio
+claude mcp add capinaut-sec --env CAPINAUT_SEC_IDENTITY="Jane Analyst jane@example.com" \
+  -- uvx capinaut-sec serve --stdio
 
-# HTTP: you run `capinaut-edgar serve --http` yourself
-claude mcp add --transport http capinaut-edgar http://127.0.0.1:8765/mcp
+# HTTP: you run `capinaut-sec serve --http` yourself
+claude mcp add --transport http capinaut-sec http://127.0.0.1:8765/mcp
 ```
 
 ### Codex
@@ -61,17 +63,17 @@ In `~/.codex/config.toml`:
 
 ```toml
 # stdio
-[mcp_servers.capinaut-edgar]
+[mcp_servers.capinaut-sec]
 command = "uvx"
-args = ["capinaut-edgar", "serve", "--stdio"]
-env = { CAPINAUT_EDGAR_IDENTITY = "Jane Analyst jane@example.com" }
+args = ["capinaut-sec", "serve", "--stdio"]
+env = { CAPINAUT_SEC_IDENTITY = "Jane Analyst jane@example.com" }
 
-# or HTTP, with `capinaut-edgar serve --http` running
-# [mcp_servers.capinaut-edgar]
+# or HTTP, with `capinaut-sec serve --http` running
+# [mcp_servers.capinaut-sec]
 # url = "http://127.0.0.1:8765/mcp"
 ```
 
-Until the package is on PyPI, use `uvx --from git+https://github.com/capinaut/provider-edgar capinaut-edgar …` in place of `uvx capinaut-edgar …`.
+Until the package is on PyPI, use `uvx --from git+https://github.com/capinaut/provider-sec capinaut-sec …` in place of `uvx capinaut-sec …`.
 
 ## Tools
 
@@ -139,15 +141,15 @@ uv run pytest -q              # offline: replays tests/fixtures/sec
 uv run ruff check . && uv run ruff format --check .
 
 # Refresh the recorded SEC responses (live, throttled, with your identity):
-CAPINAUT_EDGAR_IDENTITY="Your Name you@example.com" uv run python scripts/record_fixtures.py
+CAPINAUT_SEC_IDENTITY="Your Name you@example.com" uv run python scripts/record_fixtures.py
 
 # Conformance suite (Node 22.18+), against a running server:
 git clone https://github.com/capinaut/protocol && (cd protocol/conformance && npm ci)
-CAPINAUT_EDGAR_REPLAY=tests/fixtures/sec uv run capinaut-edgar serve --http &   # or live, with your identity
+CAPINAUT_SEC_REPLAY=tests/fixtures/sec uv run capinaut-sec serve --http &   # or live, with your identity
 node protocol/conformance/src/cli.ts conformance/replay.json
 ```
 
-`src/capinaut_edgar/protocol_tools.json` is a vendored copy of the protocol's `bundled/tools.json`, and CI checks that the two match. Refresh it from the protocol repository; don't edit it here.
+`src/capinaut_sec/protocol_tools.json` is a vendored copy of the protocol's `bundled/tools.json`, and CI checks that the two match. Refresh it from the protocol repository; don't edit it here.
 
 ## Licence
 

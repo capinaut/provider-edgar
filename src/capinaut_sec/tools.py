@@ -17,11 +17,11 @@ from typing import Any
 
 from jsonschema import Draft202012Validator
 
-from .provider import EdgarProvider
+from .provider import SecProvider
 
 TOOLS_FILE = Path(__file__).with_name("protocol_tools.json")
 
-Handler = Callable[[EdgarProvider, dict[str, Any]], dict[str, Any]]
+Handler = Callable[[SecProvider, dict[str, Any]], dict[str, Any]]
 
 
 @dataclass(frozen=True)

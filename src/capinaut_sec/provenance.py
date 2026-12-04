@@ -13,8 +13,8 @@ from typing import Any
 from .identifiers import issuer_id as make_issuer_id
 from .sec import TICKERS_URL, archive_url
 
-PROVIDER_ID = "capinaut-edgar"
-PROVIDER_NAME = "Capinaut EDGAR"
+PROVIDER_ID = "capinaut-sec"
+PROVIDER_NAME = "Capinaut SEC"
 
 LICENCE: dict[str, Any] = {
     "name": "SEC EDGAR public data",

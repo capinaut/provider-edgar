@@ -13,16 +13,16 @@ import sys
 from dataclasses import dataclass
 from pathlib import Path
 
-IDENTITY_ENV = "CAPINAUT_EDGAR_IDENTITY"
-CACHE_DIR_ENV = "CAPINAUT_EDGAR_CACHE_DIR"
-MAX_RPS_ENV = "CAPINAUT_EDGAR_MAX_RPS"
-REPLAY_ENV = "CAPINAUT_EDGAR_REPLAY"
+IDENTITY_ENV = "CAPINAUT_SEC_IDENTITY"
+CACHE_DIR_ENV = "CAPINAUT_SEC_CACHE_DIR"
+MAX_RPS_ENV = "CAPINAUT_SEC_MAX_RPS"
+REPLAY_ENV = "CAPINAUT_SEC_REPLAY"
 
 SEC_MAX_RPS = 10
 DEFAULT_RPS = 8
 
 IDENTITY_HELP = f"""\
-capinaut-edgar needs your SEC identity before it can call sec.gov.
+capinaut-sec needs your SEC identity before it can call sec.gov.
 
 The SEC requires every automated client to declare who is making requests, in
 the User-Agent header: a name (or company) and a contact email address, for
@@ -69,7 +69,7 @@ def default_cache_dir() -> Path:
         base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local")
     else:
         base = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache")
-    return base / "capinaut-edgar"
+    return base / "capinaut-sec"
 
 
 def load_settings(env: dict[str, str] | None = None) -> Settings:
@@ -80,7 +80,7 @@ def load_settings(env: dict[str, str] | None = None) -> Settings:
     identity = (
         validate_identity(env.get(IDENTITY_ENV))
         if replay_dir is None
-        else (env.get(IDENTITY_ENV) or "Capinaut EDGAR replay replay@invalid.example")
+        else (env.get(IDENTITY_ENV) or "Capinaut SEC replay replay@invalid.example")
     )
     try:
         max_rps = int(env.get(MAX_RPS_ENV) or DEFAULT_RPS)

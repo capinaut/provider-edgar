@@ -4,12 +4,12 @@ from __future__ import annotations
 
 import pytest
 
-from capinaut_edgar.config import ConfigError, load_settings, validate_identity
-from capinaut_edgar.documents import efts_query, find_passages, query_patterns, section_spans
-from capinaut_edgar.errors import ProviderError
-from capinaut_edgar.facts import decimal_string, dedupe, make_period, make_value
-from capinaut_edgar.identifiers import mic_for_exchange, parse_document_id, require_issuer
-from capinaut_edgar.paging import decode_cursor, encode_cursor, fingerprint
+from capinaut_sec.config import ConfigError, load_settings, validate_identity
+from capinaut_sec.documents import efts_query, find_passages, query_patterns, section_spans
+from capinaut_sec.errors import ProviderError
+from capinaut_sec.facts import decimal_string, dedupe, make_period, make_value
+from capinaut_sec.identifiers import mic_for_exchange, parse_document_id, require_issuer
+from capinaut_sec.paging import decode_cursor, encode_cursor, fingerprint
 
 APPLE_FYE = (9, 26)
 
@@ -165,18 +165,16 @@ def test_section_spans_skip_the_table_of_contents():
 
 
 def test_identity_is_required():
-    with pytest.raises(ConfigError, match="CAPINAUT_EDGAR_IDENTITY"):
+    with pytest.raises(ConfigError, match="CAPINAUT_SEC_IDENTITY"):
         load_settings({})
     with pytest.raises(ConfigError, match="does not look like"):
         validate_identity("just-a-name")
     assert validate_identity("  Jane   Analyst jane@example.com ") == "Jane Analyst jane@example.com"
-    settings = load_settings(
-        {"CAPINAUT_EDGAR_IDENTITY": "Jane Analyst jane@example.com", "CAPINAUT_EDGAR_MAX_RPS": "5"}
-    )
+    settings = load_settings({"CAPINAUT_SEC_IDENTITY": "Jane Analyst jane@example.com", "CAPINAUT_SEC_MAX_RPS": "5"})
     assert settings.max_rps == 5
     with pytest.raises(ConfigError, match="between 1 and 10"):
-        load_settings({"CAPINAUT_EDGAR_IDENTITY": "Jane Analyst jane@example.com", "CAPINAUT_EDGAR_MAX_RPS": "11"})
+        load_settings({"CAPINAUT_SEC_IDENTITY": "Jane Analyst jane@example.com", "CAPINAUT_SEC_MAX_RPS": "11"})
 
 
 def test_replay_needs_no_identity(tmp_path):
-    assert load_settings({"CAPINAUT_EDGAR_REPLAY": str(tmp_path)}).replay_dir == tmp_path
+    assert load_settings({"CAPINAUT_SEC_REPLAY": str(tmp_path)}).replay_dir == tmp_path

@@ -5,14 +5,14 @@ from __future__ import annotations
 import pytest
 from conftest import AAPL, AAPL_10K, TSMC, assert_valid
 
-from capinaut_edgar.errors import ProviderError
-from capinaut_edgar.provider import describe_provider
+from capinaut_sec.errors import ProviderError
+from capinaut_sec.provider import describe_provider
 
 LICENCE_URL = "https://www.sec.gov/about/privacy-information#dissemination"
 
 
 def assert_source(source: dict, *, document: bool = True) -> None:
-    assert source["provider"] == "capinaut-edgar"
+    assert source["provider"] == "capinaut-sec"
     assert source["origin"] == {"kind": "as_filed"}
     assert source["licence"]["redistribution"] == "allowed"
     assert source["licence"]["url"] == LICENCE_URL
@@ -30,7 +30,7 @@ def error_of(call) -> dict:
 def test_describe_provider():
     data = assert_valid("describe_provider", describe_provider())
     assert data["capabilities"] == []
-    assert data["authentication"] == {"type": "none", "docs_url": "https://github.com/capinaut/provider-edgar#readme"}
+    assert data["authentication"] == {"type": "none", "docs_url": "https://github.com/capinaut/provider-sec#readme"}
     assert data["privacy"]["baseline_accepted"] is True
     region = data["regions"][0]
     assert region["id"] == "us" and region["entitled"] is True

@@ -27,7 +27,7 @@ from .paging import DEFAULT_READ_CHARS, MAX_READ_CHARS, decode_cursor, encode_cu
 from .provenance import document_source
 from .sec import SecClient, SecNotFound, archive_url, cik10
 
-logger = logging.getLogger("capinaut_edgar")
+logger = logging.getLogger("capinaut_sec")
 
 SECTION_FORMS = {"10-K", "10-K405", "10-KT", "10-Q", "8-K", "20-F"}
 TEXT_EXTENSIONS = (".htm", ".html", ".xml", ".txt", ".xhtml")

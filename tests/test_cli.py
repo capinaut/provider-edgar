@@ -9,10 +9,10 @@ import sys
 def test_serve_without_identity_explains_the_sec_requirement(tmp_path):
     env = {"PATH": "", "HOME": str(tmp_path), "EDGAR_LOCAL_DATA_DIR": str(tmp_path)}
     result = subprocess.run(
-        [sys.executable, "-m", "capinaut_edgar", "serve", "--http"], env=env, capture_output=True, text=True, timeout=60
+        [sys.executable, "-m", "capinaut_sec", "serve", "--http"], env=env, capture_output=True, text=True, timeout=60
     )
     assert result.returncode == 2
-    assert "CAPINAUT_EDGAR_IDENTITY" in result.stderr
+    assert "CAPINAUT_SEC_IDENTITY" in result.stderr
     assert "sec.gov" in result.stderr
 
 
@@ -24,11 +24,11 @@ def test_stdio_serves_the_same_tools(tmp_path):
     env = {
         "PATH": "",
         "HOME": str(tmp_path),
-        "CAPINAUT_EDGAR_REPLAY": str(fixtures),
-        "CAPINAUT_EDGAR_CACHE_DIR": str(tmp_path),
+        "CAPINAUT_SEC_REPLAY": str(fixtures),
+        "CAPINAUT_SEC_CACHE_DIR": str(tmp_path),
     }
     proc = subprocess.Popen(
-        [sys.executable, "-m", "capinaut_edgar", "serve", "--stdio", "--log-level", "warning"],
+        [sys.executable, "-m", "capinaut_sec", "serve", "--stdio", "--log-level", "warning"],
         env=env,
         stdin=subprocess.PIPE,
         stdout=subprocess.PIPE,

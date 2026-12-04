@@ -11,12 +11,12 @@ from jsonschema import Draft202012Validator
 FIXTURES = Path(__file__).parent / "fixtures" / "sec"
 
 # EdgarTools reads these at import; keep tests away from the user's cache and stdin prompt.
-os.environ.setdefault("EDGAR_IDENTITY", "Capinaut EDGAR tests tests@invalid.example")
+os.environ.setdefault("EDGAR_IDENTITY", "Capinaut SEC tests tests@invalid.example")
 os.environ.setdefault("EDGAR_LOCAL_DATA_DIR", str(Path(__file__).parent / ".edgar-cache"))
 
-from capinaut_edgar.provider import EdgarProvider  # noqa: E402
-from capinaut_edgar.sec import ReplayFetcher, SecClient  # noqa: E402
-from capinaut_edgar.tools import load_definitions  # noqa: E402
+from capinaut_sec.provider import SecProvider  # noqa: E402
+from capinaut_sec.sec import ReplayFetcher, SecClient  # noqa: E402
+from capinaut_sec.tools import load_definitions  # noqa: E402
 
 AAPL = "0000320193"
 TSMC = "0001046179"
@@ -37,5 +37,5 @@ def assert_valid(tool: str, data: dict) -> dict:
 
 
 @pytest.fixture
-def provider() -> EdgarProvider:
-    return EdgarProvider(SecClient(ReplayFetcher(FIXTURES)))
+def provider() -> SecProvider:
+    return SecProvider(SecClient(ReplayFetcher(FIXTURES)))

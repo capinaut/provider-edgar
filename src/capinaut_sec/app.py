@@ -1,4 +1,4 @@
-"""The MCP server: Capinaut EDGAR as a Capinaut Data Provider.
+"""The MCP server: Capinaut SEC as a Capinaut Data Provider.
 
 - ``create_app()``: stateless Streamable HTTP (``POST /mcp``, JSON responses, no
   sessions) plus ``GET /healthz``.
@@ -23,16 +23,16 @@ from starlette.routing import Route
 
 from . import __version__
 from .errors import ProviderError
-from .provider import EdgarProvider
+from .provider import SecProvider
 from .sec import SecNotFound, SecRateLimited, SecUnavailable
 from .tools import load_tools
 
-logger = logging.getLogger("capinaut_edgar")
+logger = logging.getLogger("capinaut_sec")
 
 ERROR_META_KEY = "dev.capinaut/error"
 
 
-def build_server(provider: EdgarProvider) -> Server:
+def build_server(provider: SecProvider) -> Server:
     tools = load_tools()
     listed = [types.Tool.model_validate(spec.definition) for spec in tools.values()]
 
@@ -70,12 +70,12 @@ def build_server(provider: EdgarProvider) -> Server:
             logger.info("tool=%s outcome=%s ms=%d", name, outcome, (time.monotonic() - started) * 1000)
 
     return Server(
-        "capinaut-edgar",
+        "capinaut-sec",
         version=__version__,
-        title="Capinaut EDGAR",
+        title="Capinaut SEC",
         description="US SEC EDGAR filings, filing text and XBRL facts with source blocks "
         "(Capinaut Data Provider Protocol 0.1.0).",
-        website_url="https://github.com/capinaut/provider-edgar",
+        website_url="https://github.com/capinaut/provider-sec",
         on_list_tools=list_tools,
         on_call_tool=call_tool,
     )
@@ -102,7 +102,7 @@ def error_result(error: ProviderError) -> types.CallToolResult:
     )
 
 
-def create_app(provider: EdgarProvider, *, host: str = "127.0.0.1") -> Starlette:
+def create_app(provider: SecProvider, *, host: str = "127.0.0.1") -> Starlette:
     server = build_server(provider)
 
     async def healthz(request: Request) -> PlainTextResponse:
@@ -119,7 +119,7 @@ def create_app(provider: EdgarProvider, *, host: str = "127.0.0.1") -> Starlette
     )
 
 
-async def run_stdio(provider: EdgarProvider) -> None:
+async def run_stdio(provider: SecProvider) -> None:
     from mcp.server.stdio import stdio_server
 
     server = build_server(provider)

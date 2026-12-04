@@ -1,6 +1,6 @@
 """Record the SEC responses the offline tests and the CI conformance run replay.
 
-    CAPINAUT_EDGAR_IDENTITY="Your Name you@example.com" uv run python scripts/record_fixtures.py
+    CAPINAUT_SEC_IDENTITY="Your Name you@example.com" uv run python scripts/record_fixtures.py
 
 Fetches live from sec.gov (throttled, with your identity) and writes trimmed,
 gzipped responses plus a manifest into tests/fixtures/sec/. Trimming keeps the
@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
-from capinaut_edgar.config import load_settings, prepare_edgartools  # noqa: E402
+from capinaut_sec.config import load_settings, prepare_edgartools  # noqa: E402
 
 OUT = ROOT / "tests" / "fixtures" / "sec"
 
@@ -90,12 +90,12 @@ def trim(url: str, body: bytes) -> bytes:
 def main() -> None:
     settings = load_settings()
     prepare_edgartools(settings)
-    from capinaut_edgar.provider import EdgarProvider
-    from capinaut_edgar.sec import EdgarFetcher, RecordingFetcher, SecClient
+    from capinaut_sec.provider import SecProvider
+    from capinaut_sec.sec import RecordingFetcher, SecClient, SecFetcher
 
     if OUT.exists():
         shutil.rmtree(OUT)
-    p = EdgarProvider(SecClient(RecordingFetcher(EdgarFetcher(), OUT, trim)))
+    p = SecProvider(SecClient(RecordingFetcher(SecFetcher(), OUT, trim)))
 
     # The conformance suite's calls, for Apple (fixtures: AAPL on XNAS, "services revenue").
     aapl = "0000320193"

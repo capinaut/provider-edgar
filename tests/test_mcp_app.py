@@ -9,8 +9,8 @@ import httpx
 import pytest
 from conftest import AAPL, AAPL_10K, assert_valid
 
-from capinaut_edgar.app import create_app
-from capinaut_edgar.tools import load_definitions
+from capinaut_sec.app import create_app
+from capinaut_sec.tools import load_definitions
 
 CORE = {
     "describe_provider",
