@@ -339,3 +339,91 @@ def test_forged_search_cursors_are_invalid_arguments(provider):
             lambda c=cursor: provider.documents.search_documents(query="services revenue", issuer_id=AAPL, cursor=c)
         )
         assert err["code"] == "invalid_argument"
+
+
+def _doc(name: str, text: str):
+    from capinaut_sec.documents import LoadedDocument
+    from capinaut_sec.identifiers import parse_document_id
+
+    return LoadedDocument(
+        ref=parse_document_id(f"0000320193/0000320193-26-000026/{name}"),
+        text=text,
+        title=name,
+        form="10-K",
+        filed_at=None,
+    )
+
+
+def test_search_crosses_document_boundaries_without_losing_or_repeating(provider, monkeypatch):
+    texts = {f"d{i}.htm": " ".join(["filler"] * 200 + ["services revenue grew"] + ["filler"] * 200) for i in range(3)}
+    monkeypatch.setattr(provider.documents, "_efts", lambda *a: _hits(3, list(texts)))
+    monkeypatch.setattr(provider.documents, "load", lambda ref, hint=None: _doc(ref.filename, texts[ref.filename]))
+    seen, cursor = [], None
+    while True:
+        page = provider.documents.search_documents(query="services revenue", limit=2, cursor=cursor)
+        seen += [p["document_id"].rsplit("/", 1)[1] for p in page["passages"]]
+        cursor = page["next_cursor"]
+        if not cursor:
+            break
+    assert seen == ["d0.htm", "d1.htm", "d2.htm"]
+
+
+def test_search_keeps_found_passages_when_a_later_document_fails(provider, monkeypatch):
+    from capinaut_sec.sec import SecUnavailable
+
+    text = " ".join(["filler"] * 50 + ["services revenue"] + ["filler"] * 50)
+
+    def load(ref, hint=None):
+        if ref.filename == "b.htm":
+            raise SecUnavailable("503")
+        return _doc(ref.filename, text)
+
+    monkeypatch.setattr(provider.documents, "_efts", lambda *a: _hits(2, ["a.htm", "b.htm"]))
+    monkeypatch.setattr(provider.documents, "load", load)
+    page = provider.documents.search_documents(query="services revenue", limit=5)
+    assert len(page["passages"]) == 1 and page["next_cursor"]
+
+
+def test_search_bounds_the_pages_it_scans_for_unreadable_hits(provider, monkeypatch):
+    calls = []
+
+    def efts(query, cik, start, end, page_from):
+        calls.append(page_from)
+        return _hits(500, [f"x{i}.pdf" for i in range(100)])
+
+    monkeypatch.setattr(provider.documents, "_efts", efts)
+    page = provider.documents.search_documents(query="revenue")
+    assert page["passages"] == [] and page["next_cursor"]
+    assert len(calls) <= 2
+
+
+def test_passages_never_overlap():
+    from capinaut_sec.documents import find_passages
+
+    text = " ".join(["word"] * 60 + ["revenue"] + ["word"] * 10 + ["revenue"] + ["word"] * 60)
+    spans = find_passages(text, "revenue")
+    assert all(a[1] <= b[0] for a, b in zip(spans, spans[1:], strict=False))
+
+
+def test_a_rate_limited_filing_lookup_stops_the_read(provider, monkeypatch):
+    from capinaut_sec.sec import SecRateLimited
+
+    def find(*a):
+        raise SecRateLimited("slow down")
+
+    provider.documents._cache.clear()
+    monkeypatch.setattr(provider.documents.filings, "find", find)
+    with pytest.raises(SecRateLimited):
+        provider.documents.read_document(document_id=AAPL_10K, locator={"section": "Item 7"})
+
+
+def test_empty_section_is_refused(provider):
+    assert (
+        error_of(lambda: provider.documents.read_document(document_id=AAPL_10K, locator={"section": " "}))["code"]
+        == "invalid_argument"
+    )
+
+
+def test_resolve_applies_mic_to_ciks_and_query_tickers(provider):
+    assert provider.issuers.resolve(query="0000320193", mic="XNYS")["matches"] == []
+    assert provider.issuers.resolve(query="0000320193", mic="XNAS")["matches"]

@@ -19,7 +19,7 @@ from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
-from .errors import invalid_argument, not_found
+from .errors import ProviderError, invalid_argument, not_found
 from .filings import FilingRow, Filings
 from .identifiers import DocumentRef, document_id, normalize_accession, parse_document_id, require_issuer
 from .identifiers import issuer_id as make_issuer_id
@@ -35,6 +35,8 @@ MAX_DOCS_PER_SEARCH = 3
 EFTS_MAX_RESULTS = 10_000  # EDGAR full-text search serves at most this many hits per query
 # Locator keys read_document can follow; facts cite XBRL "table"/"row"/"column" cells, which are data, not text.
 READABLE_LOCATOR_KEYS = {"char_start", "char_end", "section"}
+MAX_DOCUMENT_BYTES = 50 * 1024 * 1024  # full-submission .txt files with uuencoded exhibits can be far larger
+MAX_EFTS_PAGES_PER_CALL = 2  # bounds the requests one search makes when hits are not readable text
 MAX_PASSAGES_PER_DOC = 3
 PASSAGE_CHARS = 700
 EFTS_PAGE = 100
@@ -78,6 +80,7 @@ class LoadedDocument:
             return None
         for section in self.sections:
             candidates = {_section_key(section.label), _section_key(section.key), _section_key(section.title)}
+            candidates |= {c.removeprefix("item") for c in candidates if c.startswith("item")}  # "7" for Item 7
             _, comma, item = section.label.partition(", ")
             if section.label.startswith("Part ") and comma:
                 candidates.add(_section_key(item))
@@ -85,7 +88,7 @@ class LoadedDocument:
                 return section
         # An item or part reference ("Item 7", "Part II") must match exactly: a substring
         # match would turn "Item 7" into Item 7A, or "Item 1" into Item 10.
-        if re.fullmatch(r"(item|part)[0-9a-z]+", key):
+        if re.fullmatch(r"(?:item|part)[0-9a-z]+|[0-9]+[a-z]?", key):
             return None
         # "Risk Factors", "MD&A"-style names: match the heading text.
         for section in self.sections:
@@ -253,9 +256,10 @@ def find_passages(text: str, query: str, max_passages: int = MAX_PASSAGES_PER_DO
     spans: list[tuple[int, int]] = []
     for pattern in query_patterns(query):
         for match in pattern.finditer(text):
-            if any(s <= match.start() < e for s, e in spans):
-                continue
-            spans.append(_window(text, match.start(), match.end()))
+            window = _window(text, match.start(), match.end())
+            if any(window[0] < e and s < window[1] for s, e in spans):
+                continue  # overlaps a passage already taken
+            spans.append(window)
             if len(spans) >= max_passages:
                 return sorted(spans)
         if spans:
@@ -308,9 +312,8 @@ class Documents:
             if hit is not None:
                 self._cache.move_to_end(key)
                 return hit
-        lookup_failed = False
         if row is None:
-            row, lookup_failed = self._row(ref)
+            row = self._row(ref)
         filename = ref.filename or ""
         if not filename.lower().endswith(TEXT_EXTENSIONS):
             raise not_found(f"{filename} is not a text document (only HTML and text documents can be read).")
@@ -318,6 +321,8 @@ class Documents:
             body = self.sec.archive(ref.cik, ref.accession, filename)
         except SecNotFound:
             raise not_found(f"No document {key} in the EDGAR archives.") from None
+        if len(body) > MAX_DOCUMENT_BYTES:
+            raise invalid_argument(f"{filename} is {len(body) // (1024 * 1024)} MB; documents over 50 MB are not read.")
         raw = _decode(body)
         form = row.form if row else None
         is_primary = bool(row and row.primary_document == filename)
@@ -342,22 +347,24 @@ class Documents:
             filed_at=row.filing_date if row else None,
             sections=sections,
         )
-        if not lookup_failed:  # a document loaded without its filing has no form or sections; don't keep it
-            with self._lock:
-                self._cache[key] = loaded
-                while len(self._cache) > DOC_CACHE_ENTRIES:
-                    self._cache.popitem(last=False)
+        with self._lock:
+            self._cache[key] = loaded
+            while len(self._cache) > DOC_CACHE_ENTRIES:
+                self._cache.popitem(last=False)
         return loaded
 
-    def _row(self, ref: DocumentRef) -> tuple[FilingRow | None, bool]:
-        """The filing a document belongs to, and whether looking it up failed for a temporary reason."""
+    def _row(self, ref: DocumentRef) -> FilingRow | None:
+        """The filing a document belongs to. Only "no such registrant" means none; a rate limit,
+        an outage or a malformed page propagates, so nothing more is sent to sec.gov and no
+        document is cached without its form and sections."""
         try:
-            return self.filings.find(ref.cik, ref.accession), False
-        except (SecRateLimited, SecUnavailable):
-            logger.info("filing lookup for %s failed; reading the document without it", ref.document_id)
-            return None, True
-        except Exception:  # an unknown CIK: the archive fetch decides whether the document exists
-            return None, False
+            return self.filings.find(ref.cik, ref.accession)
+        except SecNotFound:
+            return None  # an unknown CIK: the archive fetch decides whether the document exists
+        except ProviderError as exc:
+            if exc.code == "not_found":
+                return None
+            raise
 
     def _metadata(self, doc: LoadedDocument) -> dict[str, Any]:
         ref = doc.ref
@@ -419,12 +426,16 @@ class Documents:
         if "char_start" in locator or "char_end" in locator:
             start = int(locator.get("char_start", 0))
             end = int(locator.get("char_end", length))
-            if start < 0 or start >= length or end <= start:
+            if length == 0 and start == 0 and end == 0:
+                pass  # the locator an empty document's own source block carries
+            elif start < 0 or start >= length or end <= start:
                 raise invalid_argument(
                     f"char_start/char_end ({start}, {end}) are outside the document, which has {length} characters."
                 )
             end = min(end, length)
-        elif locator.get("section"):
+        elif "section" in locator:
+            if not str(locator["section"]).strip():
+                raise invalid_argument("section is empty.")
             section = doc.find_section(str(locator["section"]))
             if section is None:
                 available = ", ".join(s.label for s in doc.sections) or "none detected in this document"
@@ -518,6 +529,9 @@ class Documents:
             if len(passages) >= limit or fetched >= MAX_DOCS_PER_SEARCH:
                 next_state = {"o": index, "p": skip}
                 break
+            if document_ids is None and index // EFTS_PAGE - state["o"] // EFTS_PAGE >= MAX_EFTS_PAGES_PER_CALL:
+                next_state = {"o": index, "p": 0}
+                break
             item = candidate(index)
             if item is None:
                 break
@@ -528,8 +542,13 @@ class Documents:
             fetched += 1
             try:
                 doc = self.load(ref, hint)
-            except (SecRateLimited, SecUnavailable):
-                raise  # stop calling sec.gov; the client gets rate_limited or internal
+            except SecRateLimited:
+                raise  # stop calling sec.gov at once; the client gets rate_limited
+            except SecUnavailable:
+                if not passages:
+                    raise
+                next_state = {"o": index, "p": skip}  # keep what was found; this document is retried next page
+                break
             except Exception as exc:  # unreadable or vanished document: move on
                 if document_ids is not None:
                     raise

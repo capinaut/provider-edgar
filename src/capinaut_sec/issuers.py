@@ -123,7 +123,7 @@ class TickerIndex:
 class Issuers:
     def __init__(self, sec: SecClient) -> None:
         self.sec = sec
-        self._index: tuple[int, TickerIndex] | None = None
+        self._index: tuple[Any, TickerIndex] | None = None
         self._lock = threading.Lock()
 
     # -- shared helpers ------------------------------------------------------------
@@ -131,8 +131,8 @@ class Issuers:
     def index(self) -> TickerIndex:
         payload = self.sec.tickers()
         with self._lock:
-            if self._index is None or self._index[0] != id(payload):
-                self._index = (id(payload), TickerIndex.build(payload))
+            if self._index is None or self._index[0] is not payload:  # identity, not id(): ids are reused
+                self._index = (payload, TickerIndex.build(payload))
             return self._index[1]
 
     def submissions(self, cik: int) -> dict[str, Any]:
@@ -229,11 +229,11 @@ class Issuers:
 
         cik = parse_cik(query) if query.upper().startswith("CIK") or query.isdigit() else None
         if cik is not None:
-            if cik in index.by_cik or self._registrant_exists(cik):
+            if (cik in index.by_cik or self._registrant_exists(cik)) and mic_ok(cik):
                 add(cik, 1.0)
             return
         for row in index.by_ticker.get(_norm_ticker(query), []):
-            if mic_ok(row.cik):
+            if not mic or mic_for_exchange(row.exchange) == mic.upper():
                 add(row.cik, 0.98)
         wanted = _tokens(query)
         if not wanted:

@@ -209,3 +209,10 @@ def test_rate_limit_without_retry_after_waits_out_the_sec_block():
 
     assert as_provider_error(SecRateLimited("x")).extra["retry_after_seconds"] == 600
     assert as_provider_error(SecRateLimited("x", -5)).extra["retry_after_seconds"] == 0
+
+
+def test_period_windows_select_by_period_end():
+    from capinaut_sec.facts import _within
+
+    assert _within("2025-09-28", "2026-09-26", "2026-01-01", "2026-12-31")  # Apple's FY2026
+    assert not _within("2024-09-29", "2025-09-27", "2026-01-01", "2026-12-31")

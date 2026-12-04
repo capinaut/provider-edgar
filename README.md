@@ -114,10 +114,11 @@ Issuer data (`get_issuer`, `resolve`) cites the submissions API or the company t
 
 ### Facts
 
-- Values are exactly as filed: a decimal string in the filed unit, with `scale` 0 (SEC's JSON gives whole values, not "in millions"). Values are never converted, annualised or restated. Units map as follows: `USD` → `currency`, `USD/shares` → `per_share`, `shares`, `pure`, and anything else → `other` with `unit_label`.
+- Values are exactly as filed: a decimal string in the filed unit, with `scale` 0 (SEC's JSON gives whole values, not "in millions"). Values are never converted, annualised or restated. Units map as follows: ISO 4217 codes such as `USD` → `currency`, `USD/shares` → `per_share`, `shares`, `pure`, and anything else → `other` with `unit_label`.
 - Each fact appears once. A value repeated as a comparative in later filings is reported with the source of the **earliest** filing that reported it.
 - A later filing that reports a **different** value for the same concept, unit and period is a separate fact. This covers restatements, and also rounded figures in other forms such as a proxy statement. When a period has more than one value, each fact carries `variant` 0, 1, … in the order first filed.
 - Period labels follow the issuer's fiscal year: `FY2026`, `Q1 2026`, `H1 2026` and `9M 2026` (cumulative), where the year is the one in which the fiscal year ends. Balances (`instant`) are labelled with their date.
+- `period_from`/`period_to` select periods by their **end** date, so a fiscal year ending in September 2026 is in a 2026 window.
 - companyfacts holds only entity-wide facts without dimensions, so every fact is `consolidated: true` with no `dimensions`, and `consolidated: false` matches nothing.
 
 ## Caching and rate limits

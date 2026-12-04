@@ -358,8 +358,9 @@ def _bounds(period_from: str | None, period_to: str | None) -> tuple[str | None,
 
 
 def _within(start: str | None, end: str, lo: str | None, hi: str | None) -> bool:
-    """A period is within [lo, hi] when it starts on or after lo and ends on or before hi."""
-    if lo and (start or end) < lo:
+    """A period is within [lo, hi] when it ends in that range, so a fiscal year ending in
+    September 2026 belongs to a 2026 window even though it started in 2025."""
+    if lo and end < lo:
         return False
     if hi and end > hi:
         return False
