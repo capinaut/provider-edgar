@@ -229,7 +229,7 @@ class Issuers:
 
         cik = parse_cik(query) if query.upper().startswith("CIK") or query.isdigit() else None
         if cik is not None:
-            if (cik in index.by_cik or self._registrant_exists(cik)) and mic_ok(cik):
+            if mic_ok(cik) and (cik in index.by_cik or self._registrant_exists(cik)):
                 add(cik, 1.0)
             return
         for row in index.by_ticker.get(_norm_ticker(query), []):

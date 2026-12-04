@@ -216,3 +216,46 @@ def test_period_windows_select_by_period_end():
 
     assert _within("2025-09-28", "2026-09-26", "2026-01-01", "2026-12-31")  # Apple's FY2026
     assert not _within("2024-09-29", "2025-09-27", "2026-01-01", "2026-12-31")
+
+
+class _Response:
+    def __init__(self, status: int, text: str = "") -> None:
+        self.status_code = status
+        self.text = text
+        self.content = text.encode()
+
+
+def test_a_403_rate_threshold_blocks_further_requests(monkeypatch):
+    import edgar.httprequests
+
+    from capinaut_sec.sec import SecFetcher, SecRateLimited
+
+    calls = []
+    monkeypatch.setattr(
+        edgar.httprequests,
+        "get_with_retry",
+        lambda url: calls.append(url) or _Response(403, "<h1>Request Rate Threshold Exceeded</h1>"),
+    )
+    fetcher = SecFetcher()
+    with pytest.raises(SecRateLimited) as first:
+        fetcher.get("https://www.sec.gov/a")
+    assert first.value.retry_after == 600
+    with pytest.raises(SecRateLimited):
+        fetcher.get("https://www.sec.gov/b")
+    assert len(calls) == 1  # the second request never left the process
+
+
+def test_oversized_archive_bodies_are_not_cached():
+    from capinaut_sec.sec import MAX_DOCUMENT_BYTES, SecClient
+
+    class Big:
+        calls = 0
+
+        def get(self, url):
+            Big.calls += 1
+            return b"x" * (MAX_DOCUMENT_BYTES + 1)
+
+    client = SecClient(Big())
+    client.archive(320193, "0000320193-26-000026", "full.txt")
+    client.archive(320193, "0000320193-26-000026", "full.txt")
+    assert Big.calls == 2 and client.archive_cache.size == 0

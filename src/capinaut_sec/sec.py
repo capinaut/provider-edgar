@@ -39,6 +39,8 @@ TTL_SUBMISSIONS_PAGE = 24 * 3600
 TTL_FACTS = 60 * 60
 TTL_SEARCH = 10 * 60
 ARCHIVE_CACHE_BYTES = 96 * 1024 * 1024
+MAX_DOCUMENT_BYTES = 50 * 1024 * 1024  # full-submission .txt files with uuencoded exhibits can be far larger
+SEC_BLOCK_SECONDS = 600  # SEC blocks a client that exceeds its rate for about 10 minutes
 
 
 class SecError(Exception):
@@ -64,21 +66,42 @@ class Fetcher(Protocol):
 
 
 class SecFetcher:
-    """Live requests through EdgarTools' throttled, identity-carrying, caching client."""
+    """Live requests through EdgarTools' throttled, identity-carrying, caching client.
+
+    Once sec.gov rate-limits this client, every call (concurrent ones and retries) is refused
+    locally until the block should be over, because requests during a block extend it.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._blocked_until = 0.0
+
+    def _block(self, retry_after: int | None) -> SecRateLimited:
+        seconds = SEC_BLOCK_SECONDS if retry_after is None else max(0, int(retry_after))
+        with self._lock:
+            self._blocked_until = max(self._blocked_until, time.monotonic() + seconds)
+        return SecRateLimited("sec.gov is rate limiting this client.", seconds)
 
     def get(self, url: str) -> bytes:
         from edgar.httprequests import TooManyRequestsError, get_with_retry
 
+        with self._lock:
+            remaining = self._blocked_until - time.monotonic()
+        if remaining > 0:
+            raise SecRateLimited("sec.gov is rate limiting this client; waiting out its block.", int(remaining) + 1)
         try:
             response = get_with_retry(url)
         except TooManyRequestsError as exc:
-            raise SecRateLimited("sec.gov is rate limiting this client.", getattr(exc, "retry_after", None)) from exc
+            raise self._block(getattr(exc, "retry_after", None)) from exc
         except Exception as exc:  # transport errors after EdgarTools' retries
             raise SecUnavailable(f"sec.gov did not answer: {type(exc).__name__}") from exc
         if response.status_code == 404:
             raise SecNotFound(url)
         if response.status_code == 429:
-            raise SecRateLimited("sec.gov is rate limiting this client.")
+            raise self._block(None)
+        # sec.gov often signals a rate breach as 403 with a "Request Rate Threshold Exceeded" page.
+        if response.status_code == 403 and "rate threshold" in response.text.lower():
+            raise self._block(None)
         if response.status_code == 403:
             raise SecUnavailable(
                 "sec.gov refused the request (403). Check that CAPINAUT_SEC_IDENTITY names you and a real email."
@@ -182,6 +205,8 @@ class _ByteLRU:
         with self.lock:
             if key in self.items:
                 return
+            if len(value) > self.budget:
+                return  # would evict everything and still not fit
             self.items[key] = value
             self.size += len(value)
             while self.size > self.budget and len(self.items) > 1:
@@ -241,5 +266,6 @@ class SecClient:
         if cached is not None:
             return cached
         body = self.fetcher.get(url)
-        self.archive_cache.put(url, body)
+        if len(body) <= MAX_DOCUMENT_BYTES:  # documents.py refuses larger ones; don't let them evict the cache
+            self.archive_cache.put(url, body)
         return body

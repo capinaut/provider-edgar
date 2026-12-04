@@ -25,7 +25,7 @@ from .identifiers import DocumentRef, document_id, normalize_accession, parse_do
 from .identifiers import issuer_id as make_issuer_id
 from .paging import DEFAULT_READ_CHARS, MAX_READ_CHARS, decode_cursor, encode_cursor, fingerprint, page_size
 from .provenance import document_source
-from .sec import SecClient, SecNotFound, SecRateLimited, SecUnavailable, archive_url, cik10
+from .sec import MAX_DOCUMENT_BYTES, SecClient, SecNotFound, SecRateLimited, SecUnavailable, archive_url, cik10
 
 logger = logging.getLogger("capinaut_sec")
 
@@ -35,7 +35,9 @@ MAX_DOCS_PER_SEARCH = 3
 EFTS_MAX_RESULTS = 10_000  # EDGAR full-text search serves at most this many hits per query
 # Locator keys read_document can follow; facts cite XBRL "table"/"row"/"column" cells, which are data, not text.
 READABLE_LOCATOR_KEYS = {"char_start", "char_end", "section"}
-MAX_DOCUMENT_BYTES = 50 * 1024 * 1024  # full-submission .txt files with uuencoded exhibits can be far larger
+# Section names that don't appear in the heading text, mapped to text that does.
+SECTION_ALIASES = {"mda": "managementsdiscussion"}
+EFTS_FIRST_YEAR = date(2001, 1, 1)  # EDGAR full-text search covers 2001 onwards
 MAX_EFTS_PAGES_PER_CALL = 2  # bounds the requests one search makes when hits are not readable text
 MAX_PASSAGES_PER_DOC = 3
 PASSAGE_CHARS = 700
@@ -74,27 +76,37 @@ class LoadedDocument:
                 return section
         return None
 
-    def find_section(self, wanted: str) -> SectionSpan | None:
+    def find_sections(self, wanted: str) -> list[SectionSpan]:
+        """Sections matching a reference. More than one means it is ambiguous, e.g. "Item 1" on a
+        10-Q, which has an Item 1 in Part I and in Part II."""
         key = _section_key(wanted)
         if not key:
-            return None
+            return []
+        exact = []
         for section in self.sections:
             candidates = {_section_key(section.label), _section_key(section.key), _section_key(section.title)}
-            candidates |= {c.removeprefix("item") for c in candidates if c.startswith("item")}  # "7" for Item 7
             _, comma, item = section.label.partition(", ")
             if section.label.startswith("Part ") and comma:
                 candidates.add(_section_key(item))
+            candidates |= {c.removeprefix("item") for c in candidates if c.startswith("item")}  # "7" for Item 7
             if key in candidates:
-                return section
+                exact.append(section)
+        if exact:
+            return exact
         # An item or part reference ("Item 7", "Part II") must match exactly: a substring
         # match would turn "Item 7" into Item 7A, or "Item 1" into Item 10.
         if re.fullmatch(r"(?:item|part)[0-9a-z]+|[0-9]+[a-z]?", key):
-            return None
+            return []
         # "Risk Factors", "MD&A"-style names: match the heading text.
+        key = SECTION_ALIASES.get(key, key)
         for section in self.sections:
             if key in _section_key(section.title):
-                return section
-        return None
+                return [section]
+        return []
+
+    def find_section(self, wanted: str) -> SectionSpan | None:
+        found = self.find_sections(wanted)
+        return found[0] if len(found) == 1 else None
 
 
 def _section_key(text: str) -> str:
@@ -312,11 +324,11 @@ class Documents:
             if hit is not None:
                 self._cache.move_to_end(key)
                 return hit
-        if row is None:
-            row = self._row(ref)
         filename = ref.filename or ""
         if not filename.lower().endswith(TEXT_EXTENSIONS):
             raise not_found(f"{filename} is not a text document (only HTML and text documents can be read).")
+        if row is None:
+            row = self._row(ref)
         try:
             body = self.sec.archive(ref.cik, ref.accession, filename)
         except SecNotFound:
@@ -436,7 +448,11 @@ class Documents:
         elif "section" in locator:
             if not str(locator["section"]).strip():
                 raise invalid_argument("section is empty.")
-            section = doc.find_section(str(locator["section"]))
+            matches = doc.find_sections(str(locator["section"]))
+            if len(matches) > 1:
+                labels = ", ".join(s.label for s in matches)
+                raise not_found(f"{locator['section']!r} is ambiguous in {doc.document_id} ({labels}); name the part.")
+            section = matches[0] if matches else None
             if section is None:
                 available = ", ".join(s.label for s in doc.sections) or "none detected in this document"
                 raise not_found(f"No section {locator['section']!r} in {doc.document_id}. Sections: {available}.")
@@ -486,6 +502,10 @@ class Documents:
         start, end = _parse_day(date_from, "from"), _parse_day(date_to, "to")
         if start and end and start > end:
             raise invalid_argument("from is after to.")
+        if document_ids is not None and (issuer_id or start or end):
+            raise invalid_argument(
+                "document_ids can't be combined with issuer_id, from or to; it already names the documents."
+            )
         cik = require_issuer(issuer_id) if issuer_id else None
         query_fp = fingerprint(q=query, cik=cik, docs=document_ids, start=start, end=end, language=language)
         state = decode_cursor(cursor, query_fp)
@@ -494,6 +514,8 @@ class Documents:
             raise invalid_argument("cursor is not one this provider issued.")
         if language and not re.match(r"^en\b", language, re.IGNORECASE):
             return {"passages": [], "next_cursor": None}
+        if document_ids is None and end and end < EFTS_FIRST_YEAR:
+            return {"passages": [], "next_cursor": None}  # before full-text search coverage
 
         if document_ids is not None:
             candidates = [(parse_document_id(d), None, None) for d in document_ids]
@@ -532,7 +554,13 @@ class Documents:
             if document_ids is None and index // EFTS_PAGE - state["o"] // EFTS_PAGE >= MAX_EFTS_PAGES_PER_CALL:
                 next_state = {"o": index, "p": 0}
                 break
-            item = candidate(index)
+            try:
+                item = candidate(index)  # may fetch the next full-text-search page
+            except SecUnavailable:
+                if not passages:
+                    raise
+                next_state = {"o": index, "p": skip}
+                break
             if item is None:
                 break
             ref, score, hint = item
@@ -582,7 +610,7 @@ class Documents:
             params["ciks"] = cik10(cik)
         if start or end:
             params["dateRange"] = "custom"
-            params["startdt"] = (start or date(2001, 1, 1)).isoformat()
+            params["startdt"] = (start or EFTS_FIRST_YEAR).isoformat()
             params["enddt"] = (end or max(start or date.today(), date.today())).isoformat()
         if page_from:
             params["from"] = str(page_from)

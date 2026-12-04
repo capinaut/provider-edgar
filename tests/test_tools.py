@@ -427,3 +427,63 @@ def test_empty_section_is_refused(provider):
 def test_resolve_applies_mic_to_ciks_and_query_tickers(provider):
     assert provider.issuers.resolve(query="0000320193", mic="XNYS")["matches"] == []
     assert provider.issuers.resolve(query="0000320193", mic="XNAS")["matches"]
+
+
+def _sectioned(*sections):
+    from capinaut_sec.documents import LoadedDocument, SectionSpan
+    from capinaut_sec.identifiers import parse_document_id
+
+    return LoadedDocument(
+        ref=parse_document_id(AAPL_10K),
+        text="x" * 100 * len(sections),
+        title="t",
+        form="10-Q",
+        filed_at=None,
+        sections=[
+            SectionSpan(label, key, title, i * 100, i * 100 + 100) for i, (label, key, title) in enumerate(sections)
+        ],
+    )
+
+
+def test_ambiguous_10q_items_are_refused_and_bare_numbers_match(provider, monkeypatch):
+    doc = _sectioned(
+        ("Part I, Item 1", "part_i_item_1", "Financial Statements"),
+        ("Part I, Item 2", "part_i_item_2", "Management's Discussion and Analysis"),
+        ("Part II, Item 1", "part_ii_item_1", "Legal Proceedings"),
+    )
+    assert doc.find_section("Item 1") is None
+    assert len(doc.find_sections("Item 1")) == 2
+    assert doc.find_section("2").label == "Part I, Item 2"
+    assert doc.find_section("Part II, Item 1").label == "Part II, Item 1"
+    assert doc.find_section("MD&A").label == "Part I, Item 2"
+    monkeypatch.setattr(provider.documents, "load", lambda ref, hint=None: doc)
+    err = error_of(lambda: provider.documents.read_document(document_id=AAPL_10K, locator={"section": "Item 1"}))
+    assert err["code"] == "not_found" and "ambiguous" in err["message"]
+
+
+def test_document_ids_cannot_be_combined_with_filters(provider):
+    err = error_of(
+        lambda: provider.documents.search_documents(query="revenue", document_ids=[AAPL_10K], issuer_id=AAPL)
+    )
+    assert err["code"] == "invalid_argument"
+
+
+def test_search_before_full_text_coverage_is_empty(provider, monkeypatch):
+    monkeypatch.setattr(provider.documents, "_efts", lambda *a: pytest.fail("EFTS called"))
+    assert provider.documents.search_documents(query="revenue", date_to="1999-12-31")["passages"] == []
+
+
+def test_search_keeps_passages_when_the_next_full_text_page_fails(provider, monkeypatch):
+    from capinaut_sec.sec import SecUnavailable
+
+    text = " ".join(["filler"] * 50 + ["services revenue"] + ["filler"] * 50)
+
+    def efts(query, cik, start, end, page_from):
+        if page_from:
+            raise SecUnavailable("503")
+        return _hits(500, ["a.htm"] + [f"x{i}.pdf" for i in range(99)])
+
+    monkeypatch.setattr(provider.documents, "_efts", efts)
+    monkeypatch.setattr(provider.documents, "load", lambda ref, hint=None: _doc(ref.filename, text))
+    page = provider.documents.search_documents(query="services revenue", limit=5)
+    assert len(page["passages"]) == 1 and page["next_cursor"]
