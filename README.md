@@ -17,13 +17,11 @@ Requires Python 3.11 or later and [uv](https://docs.astral.sh/uv/).
 ```sh
 export CAPINAUT_SEC_IDENTITY="Jane Analyst jane@example.com"   # your name and email (see below)
 
-# Once it is published on PyPI:
 uvx capinaut-sec serve --http            # http://127.0.0.1:8765/mcp
 uvx capinaut-sec serve --stdio
-
-# Until then, run it from git:
-uvx --from git+https://github.com/capinaut/provider-sec capinaut-sec serve --http
 ```
+
+It is on PyPI as [`capinaut-sec`](https://pypi.org/project/capinaut-sec/); `pip install capinaut-sec` works too. Pin a version with `uvx capinaut-sec@0.1.0 …`.
 
 `serve --http` takes `--host` (default `127.0.0.1`) and `--port` (default `8765`). The endpoint is `POST /mcp`, using stateless Streamable HTTP with JSON responses, as the protocol requires. `GET /healthz` answers `ok`. `serve --stdio` serves the same tools over stdin/stdout.
 
@@ -72,8 +70,6 @@ env = { CAPINAUT_SEC_IDENTITY = "Jane Analyst jane@example.com" }
 # [mcp_servers.capinaut-sec]
 # url = "http://127.0.0.1:8765/mcp"
 ```
-
-Until the package is on PyPI, use `uvx --from git+https://github.com/capinaut/provider-sec capinaut-sec …` in place of `uvx capinaut-sec …`.
 
 ## Tools
 
@@ -151,6 +147,8 @@ node protocol/conformance/src/cli.ts conformance/replay.json
 ```
 
 `src/capinaut_sec/protocol_tools.json` is a vendored copy of the protocol's `bundled/tools.json`, and CI checks that the two match. Refresh it from the protocol repository; don't edit it here.
+
+**Releasing.** Bump `version` in `pyproject.toml` (and `uv lock`), merge, then push a matching tag (`git tag -a v0.1.1 -m v0.1.1 && git push origin v0.1.1`). The Release workflow tests, builds and publishes it to PyPI through trusted publishing; it refuses a tag that doesn't match the version.
 
 ## Licence
 
