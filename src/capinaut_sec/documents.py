@@ -359,6 +359,10 @@ class Documents:
             filed_at=row.filing_date if row else None,
             sections=sections,
         )
+        if hint is not None and not is_primary:
+            # A search hit's primary-document guess can be wrong; don't cache a copy parsed
+            # without sections. Its body stays in the archive cache, so a re-parse is cheap.
+            return loaded
         with self._lock:
             self._cache[key] = loaded
             while len(self._cache) > DOC_CACHE_ENTRIES:
@@ -451,7 +455,9 @@ class Documents:
             matches = doc.find_sections(str(locator["section"]))
             if len(matches) > 1:
                 labels = ", ".join(s.label for s in matches)
-                raise not_found(f"{locator['section']!r} is ambiguous in {doc.document_id} ({labels}); name the part.")
+                raise invalid_argument(
+                    f"{locator['section']!r} is ambiguous in {doc.document_id} ({labels}); name the part."
+                )
             section = matches[0] if matches else None
             if section is None:
                 available = ", ".join(s.label for s in doc.sections) or "none detected in this document"

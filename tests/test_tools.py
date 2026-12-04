@@ -458,7 +458,7 @@ def test_ambiguous_10q_items_are_refused_and_bare_numbers_match(provider, monkey
     assert doc.find_section("MD&A").label == "Part I, Item 2"
     monkeypatch.setattr(provider.documents, "load", lambda ref, hint=None: doc)
     err = error_of(lambda: provider.documents.read_document(document_id=AAPL_10K, locator={"section": "Item 1"}))
-    assert err["code"] == "not_found" and "ambiguous" in err["message"]
+    assert err["code"] == "invalid_argument" and "ambiguous" in err["message"]
 
 
 def test_document_ids_cannot_be_combined_with_filters(provider):
@@ -487,3 +487,16 @@ def test_search_keeps_passages_when_the_next_full_text_page_fails(provider, monk
     monkeypatch.setattr(provider.documents, "load", lambda ref, hint=None: _doc(ref.filename, text))
     page = provider.documents.search_documents(query="services revenue", limit=5)
     assert len(page["passages"]) == 1 and page["next_cursor"]
+
+
+def test_search_hits_parsed_without_their_form_are_not_cached(provider, monkeypatch):
+    from capinaut_sec.filings import FilingRow
+    from capinaut_sec.identifiers import parse_document_id
+
+    provider.documents._cache.clear()
+    monkeypatch.setattr(provider.documents.sec, "archive", lambda *a: b"<html><body>services revenue</body></html>")
+    hint = FilingRow(320193, "0000320193-26-000026", "10-K", "2026-10-31", None, "guess.htm", None, None)
+    provider.documents.load(parse_document_id("0000320193/0000320193-26-000026/other.htm"), hint)
+    assert provider.documents._cache == {}
+    provider.documents.load(parse_document_id("0000320193/0000320193-26-000026/guess.htm"), hint)
+    assert len(provider.documents._cache) == 1
