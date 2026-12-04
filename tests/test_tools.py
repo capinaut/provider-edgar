@@ -500,3 +500,15 @@ def test_search_hits_parsed_without_their_form_are_not_cached(provider, monkeypa
     assert provider.documents._cache == {}
     provider.documents.load(parse_document_id("0000320193/0000320193-26-000026/guess.htm"), hint)
     assert len(provider.documents._cache) == 1
+
+
+def test_heading_names_match_whole_words_and_report_ambiguity():
+    doc = _sectioned(
+        ("Item 7", "item_7", "Item 7. Management's Discussion and Analysis of Financial Condition"),
+        ("Item 8", "item_8", "Item 8. Financial Statements and Supplementary Data"),
+        ("Item 15", "item_15", "Item 15. Exhibit and Financial Statement Schedules"),
+    )
+    assert len(doc.find_sections("Financial")) == 3 and doc.find_section("Financial") is None
+    assert doc.find_section("Financial Statements").label == "Item 8"  # not Item 15's "Statement Schedules"
+    assert doc.find_section("MD&A").label == "Item 7"
+    assert doc.find_sections("Item") == []

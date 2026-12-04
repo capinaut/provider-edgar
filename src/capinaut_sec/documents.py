@@ -95,18 +95,23 @@ class LoadedDocument:
             return exact
         # An item or part reference ("Item 7", "Part II") must match exactly: a substring
         # match would turn "Item 7" into Item 7A, or "Item 1" into Item 10.
-        if re.fullmatch(r"(?:item|part)[0-9a-z]+|[0-9]+[a-z]?", key):
+        if re.fullmatch(r"(?:item|part)[0-9a-z]*|[0-9]+[a-z]?", key):
             return []
-        # "Risk Factors", "MD&A"-style names: match the heading text.
-        key = SECTION_ALIASES.get(key, key)
-        for section in self.sections:
-            if key in _section_key(section.title):
-                return [section]
-        return []
+        # "Risk Factors", "MD&A"-style names: match whole words of the heading text, and
+        # return every match so a name like "Financial" is reported as ambiguous.
+        if key in SECTION_ALIASES:
+            return [s for s in self.sections if SECTION_ALIASES[key] in _section_key(s.title)]
+        phrase = _words(wanted)
+        return [s for s in self.sections if phrase in _words(s.title)]
 
     def find_section(self, wanted: str) -> SectionSpan | None:
         found = self.find_sections(wanted)
         return found[0] if len(found) == 1 else None
+
+
+def _words(text: str) -> str:
+    """Lower-cased words separated (and wrapped) by single spaces, for whole-word matching."""
+    return " " + " ".join(re.findall(r"[a-z0-9]+", text.lower())) + " "
 
 
 def _section_key(text: str) -> str:
@@ -456,7 +461,8 @@ class Documents:
             if len(matches) > 1:
                 labels = ", ".join(s.label for s in matches)
                 raise invalid_argument(
-                    f"{locator['section']!r} is ambiguous in {doc.document_id} ({labels}); name the part."
+                    f"{locator['section']!r} is ambiguous in {doc.document_id} ({labels}); "
+                    "give the item, with its part if the form has parts."
                 )
             section = matches[0] if matches else None
             if section is None:
